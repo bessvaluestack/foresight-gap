@@ -1,0 +1,155 @@
+{
+  "format": "foresight-gap/run",
+  "formatVersion": 1,
+  "title": "Example: workshop with large motors",
+  "createdAt": "2026-12-23T13:25:27.683Z",
+  "engine": "1.1.0",
+  "market": {
+    "id": "demo-market",
+    "version": "1.1",
+    "fictional": true
+  },
+  "inputs": {
+    "building": {
+      "type": "generic",
+      "peakKw": 200,
+      "baseShare": 0.35,
+      "openHour": 8,
+      "openHours": 10,
+      "weekendShare": 0.4,
+      "coolingShare": 0.3,
+      "spikeShare": 0.2,
+      "spikeDays": 0.3,
+      "noise": 0.02,
+      "seed": 7
+    },
+    "solar": {
+      "shareOfUse": 0,
+      "yieldKwhPerKw": 1400,
+      "latitude": 40,
+      "tilt": 20,
+      "seed": 5
+    },
+    "tariff": {
+      "type": "mixed",
+      "demandCharge": 30,
+      "supplyPrice": 0.06,
+      "supplySwing": 1,
+      "supplySeed": 3,
+      "deliveryPeakPrice": 0.05,
+      "deliveryOffPeakPrice": 0.025,
+      "summerRatio": 1.5,
+      "peakFrom": 12,
+      "peakTo": 20,
+      "exportShare": 0.7
+    },
+    "battery": {
+      "costPerKw": 300,
+      "costPerKwh": 350,
+      "fixedCost": 20000,
+      "lifeYears": 12,
+      "discountRate": 0.08,
+      "upkeepShare": 0.02,
+      "roundTripEfficiency": 0.88,
+      "wearPerKwh": 0.002,
+      "size": "best"
+    }
+  },
+  "ownInputs": [
+    {
+      "path": "building.spikeShare",
+      "value": 0.2,
+      "marketValue": 0.15,
+      "source": "Invented for this example"
+    },
+    {
+      "path": "tariff.demandCharge",
+      "value": 30,
+      "marketValue": 20,
+      "source": "Invented for this example"
+    }
+  ],
+  "results": {
+    "site": {
+      "peakKw": 200,
+      "loadFactor": 0.421,
+      "peakLasts": 2.106,
+      "annualUse": 737549.502,
+      "solarKw": 0
+    },
+    "billBefore": {
+      "energy": 71102.92,
+      "demand": 62258.812,
+      "total": 133361.733
+    },
+    "battery": {
+      "kw": 35.377,
+      "kwh": 95.081,
+      "installedCost": 63891.466,
+      "yearlyCost": 9755.908
+    },
+    "nearMiss": null,
+    "perfectForesight": {
+      "billSaving": 13175.446,
+      "netSaving": 3419.537,
+      "paybackYears": 5.37
+    },
+    "billTracker": {
+      "billSaving": 10815.499,
+      "netSaving": 1059.591,
+      "paybackYears": 6.699,
+      "keptShare": 0.821
+    },
+    "simpleController": {
+      "billSaving": 10434.534,
+      "netSaving": 3419.537,
+      "paybackYears": 6.978,
+      "keptShare": 0.792
+    },
+    "bestForTracker": {
+      "kw": 30,
+      "kwh": 81,
+      "billSaving": 10494.967,
+      "netSaving": 1737.908
+    }
+  },
+  "checks": [
+    {
+      "id": "balance",
+      "label": "Power in equals power out, every hour",
+      "pass": true
+    },
+    {
+      "id": "limits",
+      "label": "The battery stays within its kW and kWh",
+      "pass": true
+    },
+    {
+      "id": "losses",
+      "label": "Stored energy follows the stated efficiency",
+      "pass": true
+    },
+    {
+      "id": "export",
+      "label": "The battery never sells to the grid",
+      "pass": true
+    },
+    {
+      "id": "bill",
+      "label": "A separate bill calculation matches the solver's total",
+      "pass": true
+    },
+    {
+      "id": "ceiling",
+      "label": "No controller beats perfect foresight",
+      "pass": true
+    }
+  ],
+  "limits": [
+    "The load and the hourly supply prices are generated, not metered or quoted.",
+    "Hourly steps: a 15-minute meter would see higher peaks.",
+    "One year, repeated: no battery fade, price trend or tax.",
+    "The rates and costs come from a made-up market unless a source is given."
+  ],
+  "fingerprint": "sha256:0104bf5961e6283acb472e1e5ed425c3c153d834fc9d6eec59c4b447e8b30dc1"
+}

@@ -1,0 +1,33 @@
+{
+  "title": "A fixed price schedule needs no foresight",
+  "why": "No demand charge and a flat 500 kW load. On each of the 255 working days the battery covers the whole four-hour peak window, the most it may do without exporting. The schedule is known, so the simple controller does the same.",
+  "building": {
+    "type": "generic",
+    "coolingShare": 0,
+    "spikeShare": 0,
+    "spikeDays": 0,
+    "noise": 0,
+    "weekendShare": 1,
+    "peakKw": 500,
+    "openHours": 24
+  },
+  "tariff": {
+    "type": "mixed",
+    "demandCharge": 0,
+    "supplyPrice": 0,
+    "supplySwing": 0,
+    "deliveryPeakPrice": 0.5,
+    "deliveryOffPeakPrice": 0.05,
+    "summerRatio": 1,
+    "peakFrom": 16,
+    "peakTo": 20
+  },
+  "expect": {
+    "battery.kw": 500,
+    "battery.kwh": 2132.01,
+    "perfectForesight.billSaving": 226022.7,
+    "perfectForesight.netSaving": 86123.2,
+    "billTracker.keptShare": 1,
+    "simpleController.keptShare": 1
+  }
+}

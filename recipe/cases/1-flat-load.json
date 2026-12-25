@@ -1,0 +1,29 @@
+{
+  "title": "A flat load at one price needs no battery",
+  "why": "Nothing can be moved: every hour costs the same and the load has no peak above its average.",
+  "building": {
+    "type": "generic",
+    "coolingShare": 0,
+    "spikeShare": 0,
+    "spikeDays": 0,
+    "noise": 0,
+    "weekendShare": 1,
+    "openHours": 24
+  },
+  "tariff": {
+    "type": "mixed",
+    "demandCharge": 40,
+    "supplyPrice": 0.1,
+    "supplySwing": 0,
+    "deliveryPeakPrice": 0,
+    "deliveryOffPeakPrice": 0,
+    "summerRatio": 1
+  },
+  "expect": {
+    "battery.kw": 0,
+    "battery.kwh": 0,
+    "perfectForesight.netSaving": 0,
+    "billTracker.netSaving": 0,
+    "simpleController.netSaving": 0
+  }
+}

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulated savings calculator for C&amp;I Storage - a foresight gap demo</title>
+<meta name="description" content="How much of a battery's simulated saving is left when nobody can see the future? A small open calculator with made-up buildings and a made-up market.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Simulated savings calculator for C&amp;I Storage - a foresight gap demo">
+<meta property="og:description" content="How much of a battery's simulated saving is left when nobody can see the future?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bessvaluestack.github.io/foresight-gap/">
+<meta property="og:image" content="https://bessvaluestack.github.io/foresight-gap/img/preview.png">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<header>
+  <nav><a class="button" href="how.html">See how the three controllers work →</a></nav>
+  <h1>Simulated savings calculator for C&amp;I Storage <span>- a foresight gap demo</span></h1>
+  <p class="lede">An optimizer that sees the whole year in advance finds the most a battery can save. A controller that lives through that year hour by hour saves less. The difference is the <strong>foresight gap</strong>, and it can decide whether a project pays.</p>
+  <p class="quiet">The market here is made up, so the numbers are an illustration, not advice. Everything runs in your browser.</p>
+</header>
+
+<main>
+<noscript><p class="card">This calculator needs JavaScript. The method and the command-line version are in the repository on GitHub.</p></noscript>
+
+<section aria-labelledby="map-title">
+  <h2 id="map-title">Where a battery pays</h2>
+  <p class="sub">Each cell in the chart below is a model 200 kW building with a typical electrical load shape<span class="beside"> (see legend to the right)</span> and its best battery <span data-term="best"></span>. Sharper peaks are at the top and long, flatter ones are at the bottom. The selected demand charge gets billed every month for the highest hour in that month. Click one of the cells to pre-populate the “A Closer Look” section below.</p>
+  <div class="card">
+    <fieldset class="tiles" id="views"><legend class="unseen">Who runs the battery</legend></fieldset>
+    <p class="switch"><label><input type="checkbox" id="with-solar"> The building has solar offsetting</label> <select id="solar-share" aria-label="Share of yearly use offset by solar"><option value="20">20%</option><option value="30" selected>30%</option><option value="40">40%</option><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option></select> of its yearly use</p>
+    <ul class="legend" id="map-legend"></ul>
+    <div class="map-wrap">
+      <div id="map"></div>
+      <div id="types-box"><p>Each dot is one of 40 modelled buildings from ComStock, placed in the row closest to how long its own peak lasts.</p><div id="types" aria-hidden="true"></div></div>
+    </div>
+    <details><summary>Table</summary><div class="scroll" id="map-table"></div></details>
+  </div>
+</section>
+
+<section aria-labelledby="case-title">
+  <h2 id="case-title">A Closer Look</h2>
+  <p class="sub">Change the building or the tariff and see what the battery saves with perfect foresight <span data-term="perfect"></span>, with the bill tracker <span data-term="tracker"></span> and with the simple controller <span data-term="simple"></span>.</p>
+  <div class="card case">
+    <form id="controls" aria-label="Case inputs" autocomplete="off"></form>
+    <details id="more"><summary>More inputs</summary></details>
+    <div id="outcome">
+      <h3 id="case-name"></h3>
+      <p id="status" role="status"></p>
+      <div id="results">
+        <p id="answer"></p>
+        <div id="bars"></div>
+        <dl id="facts"></dl>
+        <p class="actions"><button type="button" id="save" disabled>Save this run</button> <span class="quiet">Keeps the inputs, results and checks in one file that anyone can <a href="#audit">check</a>.</span></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="pair">
+    <figure class="card">
+      <figcaption><h3>The monthly peaks that set the demand charge</h3><p id="months-note"></p></figcaption>
+      <ul class="legend" id="months-legend"></ul>
+      <div id="months"></div>
+      <details><summary>Table</summary><div class="scroll" id="months-table"></div></details>
+    </figure>
+    <figure class="card">
+      <figcaption><h3 id="day-title">The day that set the bill</h3><p id="day-note"></p></figcaption>
+      <ul class="legend" id="day-legend"></ul>
+      <div id="day"></div>
+      <details><summary>Table</summary><div class="scroll" id="day-table"></div></details>
+    </figure>
+  </div>
+  <div class="pair">
+    <figure class="card">
+      <figcaption><h3>The generated load</h3><p id="shape-note"></p></figcaption>
+      <ul class="legend" id="shape-legend"></ul>
+      <div id="shape"></div>
+      <details><summary>Table</summary><div class="scroll" id="shape-table"></div></details>
+    </figure>
+    <figure class="card">
+      <figcaption><h3>The generated prices</h3><p id="prices-note"></p></figcaption>
+      <ul class="legend" id="prices-legend"></ul>
+      <div id="prices"></div>
+      <details><summary>Table</summary><div class="scroll" id="prices-table"></div></details>
+    </figure>
+  </div>
+
+</section>
+
+<section aria-labelledby="buildings-title">
+  <h2 id="buildings-title">The same test on 40 modelled buildings</h2>
+  <p class="sub" id="buildings-note"></p>
+  <figure class="card">
+    <fieldset class="choice" id="charges"><legend>Demand charge</legend></fieldset>
+    <ul class="legend" id="buildings-legend"></ul>
+    <div id="buildings"></div>
+    <figcaption><p>The loads come from ComStock, the US national model of commercial buildings. These 40 are in Denver County, Colorado. A fixed rule picked them, not their results. The tariff and costs are still made up.</p></figcaption>
+    <details><summary>Table</summary><div class="scroll" id="buildings-table"></div></details>
+  </figure>
+</section>
+
+<section id="audit" aria-labelledby="audit-title">
+  <h2 id="audit-title">Check a run</h2>
+  <p class="sub">A saved run holds its inputs, their sources and its results. Drop one here and this page solves the case again and compares the figures. The file stays in your browser.</p>
+  <div class="card">
+    <div id="drop">
+      <p><label class="button">Choose a run record<input type="file" id="file" accept=".json,application/json" class="unseen"></label> or drop it here</p>
+      <p class="quiet">No file at hand? Try <button type="button" class="link" data-example="run.json">an honest record</button> or <button type="button" class="link" data-example="run-altered.json">one with an altered figure</button>.</p>
+    </div>
+    <div id="verdict" aria-live="polite"></div>
+  </div>
+  <p class="quiet">A match shows that the calculations can be repeated. It does not show that the inputs are relevant to an actual market.</p>
+</section>
+
+<section aria-labelledby="real-title">
+  <h2 id="real-title">What a real project needs</h2>
+  <div class="card">
+    <div class="scroll"><table class="compare">
+      <thead><tr><th scope="col"><span class="unseen">Part</span></th><th scope="col">This demo</th><th scope="col">A real project</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Load</th><td>Generated from a few settings</td><td>Interval data or bills from the site</td></tr>
+        <tr><th scope="row">Tariff</th><td>Made up</td><td>The filed tariff, cited and dated</td></tr>
+        <tr><th scope="row">Dispatch</th><td>Hourly, on generated prices and one demand charge</td><td>Every 15 minutes, with demand response and export credits</td></tr>
+        <tr><th scope="row">Economics</th><td>Yearly saving and simple payback</td><td>Incentives, tax, financing and battery fade</td></tr>
+        <tr><th scope="row">Trust</th><td>Automatic checks and a record anyone can repeat</td><td>The same, plus graded sources and an expert's review</td></tr>
+      </tbody>
+    </table></div>
+    <p class="invite"><span>Do you have a real site, or a market you would like covered? Let's work on it together.</span> <a class="button" href="https://gridcrunch.ai/#contact">Get in touch at gridcrunch.ai</a></p>
+  </div>
+</section>
+
+<section aria-labelledby="limits-title">
+  <h2 id="limits-title">Limits and sources</h2>
+  <ul>
+    <li>The market is made up. No utility charges these rates and no supplier quoted these costs.</li>
+    <li>Loads are hourly. A 15-minute meter would see higher peaks.</li>
+    <li>Only one sample year is modeled: no battery fade, price trend, tax or incentives. Solar is taken as already built, so its cost is left out.</li>
+    <li>The calendar is 2018's. Six US holidays count as weekend days, for the generated load and for the prices. ComStock's buildings work through them.</li>
+    <li>Supply prices are generated too: an hourly market in outline, with daily swings and rare spikes. They do not follow this building's weather, and real delivery rates have more parts. Billing periods are calendar months.</li>
+    <li>Both controllers start January by looking back into the same year's December.</li>
+    <li>Building data includes information from the ComStock™ dataset developed by the National Laboratory of the Rockies (NLR) with funding from the U.S. Department of Energy (DOE): <a href="https://doi.org/10.25984/1876417">ComStock 2025 Release 3 (AMY 2018)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. It was averaged to hours, and the battery results were added here.</li>
+    <li>The solver is <a href="https://highs.dev">HiGHS</a>, compiled for the browser by <a href="https://github.com/lovasoa/highs-js">highs-js</a> (MIT).</li>
+    <li>The code is on <a href="https://github.com/bessvaluestack/foresight-gap">GitHub</a>, with a guide for running it with your own agent.</li>
+  </ul>
+</section>
+</main>
+
+<footer>ⓒ Nick Turchak, <a href="https://valuestack.info/">Valuestack</a> / <a href="https://gridcrunch.ai/">gridcrunch.ai</a></footer>
+</body>
+</html>

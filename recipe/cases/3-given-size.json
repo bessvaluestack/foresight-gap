@@ -1,0 +1,39 @@
+{
+  "title": "A given battery cuts what its energy allows",
+  "why": "The same load with a 100 kW / 100 kWh battery. Its energy runs out before its power does, so the cut is 100 kWh times the one-way efficiency, over one hour.",
+  "building": {
+    "type": "generic",
+    "coolingShare": 0,
+    "spikeShare": 0,
+    "spikeDays": 0,
+    "noise": 0,
+    "weekendShare": 1,
+    "peakKw": 500,
+    "baseShare": 0.5,
+    "openHour": 12,
+    "openHours": 1
+  },
+  "tariff": {
+    "type": "mixed",
+    "demandCharge": 12,
+    "supplyPrice": 0.1,
+    "supplySwing": 0,
+    "deliveryPeakPrice": 0,
+    "deliveryOffPeakPrice": 0,
+    "summerRatio": 1
+  },
+  "battery": {
+    "size": {
+      "kw": 100,
+      "kwh": 100
+    }
+  },
+  "expect": {
+    "battery.kw": 100,
+    "battery.kwh": 100,
+    "perfectForesight.billSaving": 13041.5,
+    "perfectForesight.netSaving": 62.4,
+    "billTracker.keptShare": 1,
+    "simpleController.keptShare": 1
+  }
+}

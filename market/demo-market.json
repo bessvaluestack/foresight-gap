@@ -1,0 +1,22 @@
+{
+  "id": "demo-market",
+  "version": "1.1",
+  "fictional": true,
+  "note": "A made-up market. No utility charges these rates and no supplier quoted these costs. They are round numbers in a plausible range.",
+  "tariffs": {
+    "mixed": { "label": "Mixed", "demandCharge": 20, "supplyPrice": 0.06, "supplySwing": 1, "supplySeed": 3, "deliveryPeakPrice": 0.05, "deliveryOffPeakPrice": 0.025, "summerRatio": 1.5, "peakFrom": 12, "peakTo": 20, "exportShare": 0.7 },
+    "demand-heavy": { "label": "Demand-heavy", "demandCharge": 32, "supplyPrice": 0.05, "supplySwing": 1, "supplySeed": 3, "deliveryPeakPrice": 0.02, "deliveryOffPeakPrice": 0.01, "summerRatio": 1.5, "peakFrom": 12, "peakTo": 20, "exportShare": 0.7 },
+    "time-of-use": { "label": "Time-of-use", "demandCharge": 12, "supplyPrice": 0.07, "supplySwing": 1, "supplySeed": 3, "deliveryPeakPrice": 0.15, "deliveryOffPeakPrice": 0.02, "summerRatio": 1.5, "peakFrom": 16, "peakTo": 21, "exportShare": 0.7 }
+  },
+  "buildings": {
+    "generic": { "label": "Generic building", "peakKw": 200, "baseShare": 0.35, "openHour": 8, "openHours": 10, "weekendShare": 0.4, "coolingShare": 0.3, "spikeShare": 0.15, "spikeDays": 0.3, "noise": 0.02, "seed": 7 },
+    "office": { "label": "Office", "peakKw": 200, "baseShare": 0.45, "openHour": 6, "openHours": 9, "weekendShare": 0.1, "coolingShare": 0.45, "spikeShare": 0.1, "spikeDays": 0.1, "noise": 0.04, "seed": 7 },
+    "shop": { "label": "Shop", "peakKw": 200, "baseShare": 0.3, "openHour": 8, "openHours": 11, "weekendShare": 1, "coolingShare": 0.45, "spikeShare": 0.15, "spikeDays": 0.1, "noise": 0.02, "seed": 7 },
+    "school": { "label": "School", "peakKw": 200, "baseShare": 0.25, "openHour": 7, "openHours": 9, "weekendShare": 0.35, "coolingShare": 0.6, "spikeShare": 0.1, "spikeDays": 0.1, "noise": 0.01, "seed": 7 },
+    "warehouse": { "label": "Warehouse", "peakKw": 200, "baseShare": 0.4, "openHour": 6, "openHours": 15, "weekendShare": 0, "coolingShare": 0.2, "spikeShare": 0.2, "spikeDays": 0.1, "noise": 0.02, "seed": 7 },
+    "grocery": { "label": "Grocery", "peakKw": 200, "baseShare": 0.6, "openHour": 6, "openHours": 16, "weekendShare": 0.9, "coolingShare": 0.55, "spikeShare": 0.1, "spikeDays": 0.25, "noise": 0.04, "seed": 7 },
+    "hotel": { "label": "Hotel", "peakKw": 200, "baseShare": 0.6, "openHour": 7, "openHours": 17, "weekendShare": 1, "coolingShare": 0.55, "spikeShare": 0.15, "spikeDays": 0.1, "noise": 0.01, "seed": 7 }
+  },
+  "solar": { "shareOfUse": 0, "yieldKwhPerKw": 1400, "latitude": 40, "tilt": 20, "seed": 5 },
+  "battery": { "costPerKw": 300, "costPerKwh": 350, "fixedCost": 20000, "lifeYears": 12, "discountRate": 0.08, "upkeepShare": 0.02, "roundTripEfficiency": 0.88, "wearPerKwh": 0.002 }
+}

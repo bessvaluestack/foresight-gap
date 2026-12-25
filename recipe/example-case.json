@@ -1,0 +1,9 @@
+{
+  "title": "Example: workshop with large motors",
+  "building": { "type": "generic", "spikeShare": 0.2 },
+  "tariff": { "type": "mixed", "demandCharge": 30 },
+  "sources": {
+    "building.spikeShare": "Invented for this example",
+    "tariff.demandCharge": "Invented for this example"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "title": "A load that repeats daily has no foresight gap",
+  "why": "One hour a day stands above two shoulder hours. Cutting it to the shoulder pays (one kW needs one hour of storage); cutting further needs three hours and does not. Every day is the same, so the past predicts it exactly.",
+  "building": {
+    "type": "generic",
+    "coolingShare": 0,
+    "spikeShare": 0,
+    "spikeDays": 0,
+    "noise": 0,
+    "weekendShare": 1,
+    "peakKw": 500,
+    "baseShare": 0.5,
+    "openHour": 12,
+    "openHours": 1
+  },
+  "tariff": {
+    "type": "mixed",
+    "demandCharge": 12,
+    "supplyPrice": 0.1,
+    "supplySwing": 0,
+    "deliveryPeakPrice": 0,
+    "deliveryOffPeakPrice": 0,
+    "summerRatio": 1
+  },
+  "expect": {
+    "battery.kw": 161.76,
+    "battery.kwh": 172.44,
+    "perfectForesight.billSaving": 22489.0,
+    "perfectForesight.netSaving": 2809.0,
+    "billTracker.keptShare": 1,
+    "simpleController.keptShare": 1
+  }
+}

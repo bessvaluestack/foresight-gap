@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perfect foresight, the simple controller and the bill tracker - a foresight gap demo</title>
+<meta name="description" content="Three ways to run the same battery, shown on three sample days: one sees the whole year in advance, one sets its aim once a month, one follows the bill.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/how.js"></script>
+</head>
+<body>
+<header>
+  <p class="back"><a href="./">← Back to the calculator</a></p>
+  <h1>Perfect foresight, the simple controller and the bill tracker</h1>
+  <p class="lede">All three run the same battery on the same building. They try to do the same thing: use stored energy to shave the month's highest hour, because that hour sets the demand charge. They differ in what they know.</p>
+  <p class="quiet" id="case-note"></p>
+</header>
+
+<main>
+<noscript><p class="card">The charts on this page need JavaScript.</p></noscript>
+
+<section aria-labelledby="knows-title">
+  <h2 id="knows-title">What each one knows</h2>
+  <div class="card"><div id="knowledge"></div></div>
+</section>
+
+<section aria-labelledby="perfect-title">
+  <h2 id="perfect-title">Perfect foresight</h2>
+  <p class="sub">An optimizer gets all 8,760 hours of load and prices at once and picks the cheapest way to run the battery. It charges only when it needs to and is never surprised. No real controller can do better, so its saving is a ceiling.</p>
+  <div class="card">
+    <ul class="legend" id="perfect-legend"></ul>
+    <div class="days" id="perfect-days"></div>
+  </div>
+</section>
+
+<section aria-labelledby="simple-title">
+  <h2 id="simple-title">The simple controller</h2>
+  <p class="sub">A basic rule that goes through the year hour by hour, with no forecast:</p>
+  <ol>
+    <li><strong>Set an aim.</strong> At the start of each month, find the lowest peak the battery could have held on the hardest of the past 28 days.</li>
+    <li><strong>Defend it.</strong> Discharge whenever the load rises above the aim. If a higher peak gets through, that becomes the new aim. The aim never comes down before the next month.</li>
+    <li><strong>Use the rest.</strong> Keep back twice the energy that the hardest of the past 28 days needed, and spend what is left in the day's dearest hours. Refill when the price is below the day's average. Each day's 24 prices are published the day before, so this needs no forecast.</li>
+  </ol>
+  <div class="card">
+    <ul class="legend" id="simple-legend"></ul>
+    <div class="days" id="simple-days"></div>
+  </div>
+</section>
+
+<section aria-labelledby="tracker-title">
+  <h2 id="tracker-title">The bill tracker</h2>
+  <p class="sub">The same rule with a different first step. It follows the peak that the utility is billing:</p>
+  <ol>
+    <li><strong>Start each month at zero,</strong> as the bill does, and record the highest hour so far. Shaving below that saves nothing, because it is already on the bill.</li>
+    <li><strong>Look at the past week.</strong> Each morning, find the lowest peak the battery could have held on the hardest of the past 7 days.</li>
+    <li><strong>Aim for the higher of the two.</strong> The aim can come down after a quiet week, but never below the billed peak. The rest works as in the simple controller.</li>
+  </ol>
+  <div class="card">
+    <ul class="legend" id="tracker-legend"></ul>
+    <div class="days" id="tracker-days"></div>
+    <details><summary>Table</summary><div class="scroll" id="days-table"></div></details>
+  </div>
+</section>
+
+<section aria-labelledby="gap-title">
+  <h2 id="gap-title">Is tracking the bill an improvement?</h2>
+  <p class="sub">Usually, but not always. On 400 random buildings that were not used to design it, it saved 6% more than the simple controller in total, and did better on 292 and worse on 108. Most of the gain comes from forgetting last month sooner: the simple controller already raises its aim with the bill, but it starts each month from the hardest of 28 days. Following the bill alone, with no look at the past week, does worse than the simple controller: it aims too low and runs the battery empty. On the building above the two rules come out almost even, because April and a few smaller misses give back what October gains:</p>
+  <div class="card">
+    <div id="bars"></div>
+    <p id="gap-result"></p>
+    <p><a class="button" href="./">Try it on other buildings</a></p>
+  </div>
+  <p class="quiet">Both are basic rules. A commercial controller with a good load forecast should land between them and perfect foresight.</p>
+</section>
+
+<section aria-labelledby="best-title">
+  <h2 id="best-title">How the best battery is sized</h2>
+  <p class="sub">The best battery is the one that leaves the most money each year after paying for itself. The calculator calls this size “Optimal”. It is found in three steps:</p>
+  <ol>
+    <li><strong>Put a yearly price on size.</strong> Each kW costs $300 and each kWh $350 to install. That is spread over 12 years at 8% interest, plus 2% a year for upkeep.</li>
+    <li><strong>Choose size and schedule together.</strong> The perfect-foresight optimizer picks the kW, the kWh and every hour of charging in one calculation. It adds capacity only while the next kW or kWh saves more on the yearly bill than it costs.</li>
+    <li><strong>Check the fixed cost.</strong> A project also costs $20,000 whatever its size. If the saving does not cover that too, the best choice is no battery.</li>
+  </ol>
+  <p class="sub" id="best-example"></p>
+  <p class="sub">The longer a peak lasts, the more kWh it takes to cut it by one kW, so batteries pay in fewer of the buildings with long peaks. The size also assumes perfect foresight. A controller without a forecast usually does better with a smaller battery, which is why the map has a separate view with batteries sized for the bill tracker. The costs are made up, and you can change them under “More inputs”.</p>
+</section>
+</main>
+
+<footer>ⓒ Nick Turchak, <a href="https://valuestack.info/">Valuestack</a> / <a href="https://gridcrunch.ai/">gridcrunch.ai</a></footer>
+</body>
+</html>
