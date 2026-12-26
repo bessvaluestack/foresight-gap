@@ -109,8 +109,9 @@
 </section>
 
 <section id="audit" aria-labelledby="audit-title">
-  <h2 id="audit-title">Check a run</h2>
-  <p class="sub">A saved run holds its inputs, their sources and its results. Drop one here and this page solves the case again and compares the figures. The file stays in your browser.</p>
+  <details class="fold">
+  <summary><h2 id="audit-title">Check a run</h2></summary>
+  <p class="sub">A saved run holds its inputs, their sources and its results. Drop one here and this page solves the case again and compares the figures.</p>
   <div class="card">
     <div id="drop">
       <p><label class="button">Choose a run record<input type="file" id="file" accept=".json,application/json" class="unseen"></label> or drop it here</p>
@@ -119,6 +120,7 @@
     <div id="verdict" aria-live="polite"></div>
   </div>
   <p class="quiet">A match shows that the calculations can be repeated. It does not show that the inputs are relevant to an actual market.</p>
+  </details>
 </section>
 
 <section aria-labelledby="real-title">
