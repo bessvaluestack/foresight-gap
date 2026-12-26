@@ -41,7 +41,7 @@
   <ol>
     <li><strong>Set an aim.</strong> At the start of each month, find the lowest peak the battery could have held on the hardest of the past 28 days.</li>
     <li><strong>Defend it.</strong> Discharge whenever the load rises above the aim. If a higher peak gets through, that becomes the new aim. The aim never comes down before the next month.</li>
-    <li><strong>Use the rest.</strong> Keep back twice the energy that the hardest of the past 28 days needed, and spend what is left in the day's dearest hours. Refill when the price is below the day's average. Each day's 24 prices are published the day before, so this needs no forecast.</li>
+    <li><strong>Use the rest.</strong> Keep back twice the energy that the hardest of the past 28 days needed, and spend what is left in the day's most expensive hours. Refill when the price is below the day's average. Each day's 24 prices are published the day before, so this needs no forecast.</li>
   </ol>
   <div class="card">
     <ul class="legend" id="simple-legend"></ul>
@@ -77,14 +77,15 @@
 
 <section aria-labelledby="best-title">
   <h2 id="best-title">How the best battery is sized</h2>
-  <p class="sub">The best battery is the one that leaves the most money each year after paying for itself. The calculator calls this size “Optimal”. It is found in three steps:</p>
+  <p class="sub">The best battery is the one that leaves the most money each year after paying for itself. The calculator calls this size “Optimal”. The answer depends on who will run the battery, so you choose whom it is sized for. The steps are:</p>
   <ol>
-    <li><strong>Put a yearly price on size.</strong> Each kW costs $300 and each kWh $350 to install. That is spread over 12 years at 8% interest, plus 2% a year for upkeep.</li>
-    <li><strong>Choose size and schedule together.</strong> The perfect-foresight optimizer picks the kW, the kWh and every hour of charging in one calculation. It adds capacity only while the next kW or kWh saves more on the yearly bill than it costs.</li>
+    <li><strong>Put a yearly price on size.</strong> Unless you change it, each kW costs $300 and each kWh $350 to install. That is spread over 12 years at 8% interest, plus 2% a year for upkeep.</li>
+    <li><strong>For perfect foresight, choose size and schedule together.</strong> The optimizer picks the kW, the kWh and every hour of charging in one calculation. It adds capacity only while the next kW or kWh saves more on the yearly bill than it costs.</li>
+    <li><strong>For a controller, try sizes.</strong> The bill tracker or the simple controller runs through the year with 40 different batteries and with the optimizer's own choice. A second round tries 25 sizes around the winner.</li>
     <li><strong>Check the fixed cost.</strong> A project also costs $20,000 whatever its size. If the saving does not cover that too, the best choice is no battery.</li>
   </ol>
   <p class="sub" id="best-example"></p>
-  <p class="sub">The longer a peak lasts, the more kWh it takes to cut it by one kW, so batteries pay in fewer of the buildings with long peaks. The size also assumes perfect foresight. A controller without a forecast usually does better with a smaller battery, which is why the map has a separate view with batteries sized for the bill tracker. The costs are made up, and you can change them under “More inputs”.</p>
+  <p class="sub">The longer a peak lasts, the more kWh it takes to cut it by one kW, so a battery saves money in fewer of the buildings with long peaks. A controller without a forecast usually does better with a smaller battery than the optimizer would pick. All these costs are made up. The map has sliders for the cost of a kW and a kWh, and the rest are under “More inputs”.</p>
 </section>
 </main>
 

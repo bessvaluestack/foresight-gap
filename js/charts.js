@@ -1,7 +1,7 @@
 // The charts of one case, and the ComStock strip. Each takes its data and a width and returns an SVG.
 import { DAY, HOUR, HOURS, MONTH, MONTHS, DAY_OFF, dayLabel } from '../engine/calendar.js';
 import { hover, scale, svg, ticks, tip } from './draw.js';
-import { capital, cents, money, percent, whole } from './format.js';
+import { capital, money, perKwh, percent, rate, whole } from './format.js';
 
 export const canvas = (w, h, label, ...kids) => svg('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': label }, ...kids);
 const grouped = (node) => { node.setAttribute('role', 'group'); return node; }; // for charts with buttons inside
@@ -66,7 +66,7 @@ export function dayChart({ hours, day, price }, w) {
     const box = event.currentTarget.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((event.clientX - box.left) / box.width) * n))), t = from + i, at = x(i + 0.5);
     cross.setAttribute('x1', at); cross.setAttribute('x2', at); cross.setAttribute('visibility', 'visible');
     tip.show(event.clientX, event.clientY, `${dayLabel(DAY[t])}, ${HOUR[t]}:00`, [['load', `${whole(net[t])} kW`, hoursLabel(net[t])], ...(s ? [['perfect', perfect, 'perfect foresight'], ['tracker', tracker, 'bill tracker'], ['simple', simple, 'simple controller']].map(([kind, run, name]) => [kind, `${whole(run.grid[t] - run.sold[t])} kW`, `${name}, ${whole(run.stored[t])} kWh stored`]) : []),
-      aim && [null, `${whole(aim[i])} kW`, 'bill tracker’s aim'], [null, cents(price[t], 1), 'price of a kWh']].filter(Boolean));
+      aim && [null, `${whole(aim[i])} kW`, 'bill tracker’s aim'], [null, perKwh(price[t]), 'price']].filter(Boolean));
   };
   const hide = () => { cross.setAttribute('visibility', 'hidden'); tip.hide(); };
   return canvas(w, h, `Hourly power from the grid around ${dayLabel(day)}`,
@@ -111,7 +111,7 @@ export function priceShapes({ price, delivery }) {
 }
 
 const LOAD = { title: 'Average load by hour of day', show: whole, value: (v) => `${whole(v)} kW`, range: 'over the year', reference: 'ComStock average' };
-const PRICE = { title: 'Average price of a kWh by hour of day', show: (v) => cents(v), value: (v) => cents(v, 1), range: 'on nine days in ten', reference: 'of it for delivery' };
+const PRICE = { title: 'Average price in $/kWh by hour of day', show: rate, value: perKwh, range: 'on nine days in ten', reference: 'of it for delivery' };
 export const loadShapes = (shapes, w) => shapeChart(shapes, w, LOAD);
 export const priceChart = (shapes, w) => shapeChart(shapes, w, PRICE);
 
@@ -147,7 +147,7 @@ export function buildingStrip({ groups, demandCharge }, w) {
       x0 += slot * g.list.length + gap;
       return svg('g', {}, text(start + (slot * g.list.length) / 2, foot + 22 + (tight && k % 2 ? 16 : 0), capital(g.type), { 'text-anchor': 'middle' }),
         g.list.map((b, i) => {
-          const x = start + slot * (i + 0.5), lines = b.kw > 0 ? [['perfect', percent(b.perfect, 1), `of the bill with perfect foresight (${money(b.perfectMoney)})`], ['tracker', percent(b.tracker, 1), `with the bill tracker (${money(b.trackerMoney)})`], ['simple', percent(b.simple, 1), `with the simple controller (${money(b.simpleMoney)})`]] : [[null, 'No battery', 'pays here']];
+          const x = start + slot * (i + 0.5), lines = b.kw > 0 ? [['perfect', percent(b.perfect, 1), `of the bill with perfect foresight (${money(b.perfectMoney)})`], ['tracker', percent(b.tracker, 1), `with the bill tracker (${money(b.trackerMoney)})`], ['simple', percent(b.simple, 1), `with the simple controller (${money(b.simpleMoney)})`]] : [[null, 'No battery', 'saves here']];
           const title = `${capital(g.type)}, ${whole(b.ft2)} ft², peak ${whole(b.peakKw)} kW lasting ${b.peakLasts.toFixed(1)} h`, show = (e) => tip.at(e.currentTarget, title, lines);
           return svg('g', {}, b.kw > 0
             ? [svg('line', { class: 'stem', x1: x, x2: x, y1: y(b.perfect), y2: y(Math.min(b.tracker, b.simple)) }), svg('circle', { class: 'f-perfect ring', cx: x, cy: y(b.perfect), r }), svg('circle', { class: 'f-tracker ring', cx: x, cy: y(b.tracker), r }), svg('circle', { class: 'f-simple ring', cx: x, cy: y(b.simple), r })]

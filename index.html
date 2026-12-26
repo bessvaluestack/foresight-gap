@@ -19,7 +19,7 @@
 <header>
   <nav><a class="button" href="how.html">See how the three controllers work →</a></nav>
   <h1>Simulated savings calculator for C&amp;I Storage <span>- a foresight gap demo</span></h1>
-  <p class="lede">An optimizer that sees the whole year in advance finds the most a battery can save. A controller that lives through that year hour by hour saves less. The difference is the <strong>foresight gap</strong>, and it can decide whether a project pays.</p>
+  <p class="lede">An optimizer that sees the whole year in advance finds the most a battery can save. A controller that lives through that year hour by hour saves less. The difference is the <strong>foresight gap</strong>, and it can decide whether a project saves money.</p>
   <p class="quiet">The market here is made up, so the numbers are an illustration, not advice. Everything runs in your browser.</p>
 </header>
 
@@ -27,11 +27,17 @@
 <noscript><p class="card">This calculator needs JavaScript. The method and the command-line version are in the repository on GitHub.</p></noscript>
 
 <section aria-labelledby="map-title">
-  <h2 id="map-title">Where a battery pays</h2>
+  <h2 id="map-title">Where a battery saves money</h2>
   <p class="sub">Each cell in the chart below is a model 200 kW building with a typical electrical load shape<span class="beside"> (see legend to the right)</span> and its best battery <span data-term="best"></span>. Sharper peaks are at the top and long, flatter ones are at the bottom. The selected demand charge gets billed every month for the highest hour in that month. Click one of the cells to pre-populate the “A Closer Look” section below.</p>
   <div class="card">
     <fieldset class="tiles" id="views"><legend class="unseen">Who runs the battery</legend></fieldset>
-    <p class="switch"><label><input type="checkbox" id="with-solar"> The building has solar offsetting</label> <select id="solar-share" aria-label="Share of yearly use offset by solar"><option value="20">20%</option><option value="30" selected>30%</option><option value="40">40%</option><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option></select> of its yearly use</p>
+    <div class="knobs">
+      <p><label for="size-for">Battery sized for</label> <select id="size-for"><option value="best">perfect foresight</option><option value="best-for-tracker">the bill tracker</option><option value="best-for-simple">the simple controller</option></select></p>
+      <label class="slide">Cost per kW <input type="range" id="cost-kw" min="0" max="5" step="1"> <output id="cost-kw-shown"></output></label>
+      <label class="slide">Cost per kWh <input type="range" id="cost-kwh" min="0" max="5" step="1"> <output id="cost-kwh-shown"></output></label>
+      <p><label><input type="checkbox" id="with-solar"> The building has solar offsetting</label> <select id="solar-share" aria-label="Share of yearly use offset by solar"><option value="20">20%</option><option value="30" selected>30%</option><option value="40">40%</option><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option></select> of its yearly use</p>
+      <p id="map-problem" role="status"></p>
+    </div>
     <ul class="legend" id="map-legend"></ul>
     <div class="map-wrap">
       <div id="map"></div>
@@ -97,7 +103,7 @@
     <fieldset class="choice" id="charges"><legend>Demand charge</legend></fieldset>
     <ul class="legend" id="buildings-legend"></ul>
     <div id="buildings"></div>
-    <figcaption><p>The loads come from ComStock, the US national model of commercial buildings. These 40 are in Denver County, Colorado. A fixed rule picked them, not their results. The tariff and costs are still made up.</p></figcaption>
+    <figcaption><p>The loads come from ComStock, the US national model of commercial buildings. These 40 are in Denver County, Colorado. A fixed rule picked them, not their results. The tariff and costs are still made up: here a battery costs $300 per kW and $350 per kWh, plus $20,000 for the project.</p></figcaption>
     <details><summary>Table</summary><div class="scroll" id="buildings-table"></div></details>
   </figure>
 </section>

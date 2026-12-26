@@ -50,7 +50,7 @@ export function setUpAudit({ runner, market }) {
         html('tbody', {}, a.ownInputs.map((c) => row([c.label, given(c, c.value), given(c, c.marketValue), c.source ?? [mark('note'), ' none given']]))))));
   }
   const units = new Map(FIELDS.map((f) => [f.path, f.unit]));
-  const given = (c, v) => (c.path === 'battery.size' ? (v === 'best' ? 'optimal' : `${whole(v.kw)} kW / ${whole(v.kwh)} kWh`) : inputValue(units.get(c.path), v));
+  const given = (c, v) => (c.path === 'battery.size' ? (typeof v === 'string' ? `optimal for ${{ best: 'perfect foresight', 'best-for-tracker': 'the bill tracker', 'best-for-simple': 'the simple controller' }[v]}` : `${whole(v.kw)} kW / ${whole(v.kwh)} kWh`) : inputValue(units.get(c.path), v));
 
   const file = byId('file'), take = (f) => { if (f) audit(f.name, () => (f.size > MAX_BYTES ? Promise.reject(new Error('This file is too large to be a run record.')) : f.text())); };
   file.addEventListener('change', () => { take(file.files[0]); file.value = ''; });

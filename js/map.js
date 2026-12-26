@@ -1,47 +1,51 @@
-// The savings map: eight buildings by nine demand charges, seen four ways.
+// The savings map: eight buildings by nine demand charges. The reader picks who runs the battery, whom it is sized for,
+// what it costs and how much solar there is. Every combination was solved in advance (scripts/build_map.mjs).
 import { byId, chart, hover, html, legend, scale, svg, table, tip } from './draw.js';
 import { term } from './terms.js';
 import { batterySize, capital, percent } from './format.js';
 
-// Each view: its key in the data, then its label as text, a term to explain, and more text.
+// Who runs the battery: the key in a cell, then the label around the term it explains.
 const VIEWS = [
-  ['perfect', ['pay with perfect foresight ', 'perfect']],
-  ['tracker', ['still pay when a bill tracker ', 'tracker', ' runs the same battery']],
-  ['simple', ['still pay when a simple controller ', 'simple', ' runs the same battery']],
-  ['best', ['pay when the battery is sized for the bill tracker']],
+  ['perfect', 'save with perfect foresight '],
+  ['tracker', 'save when the bill tracker ', ' runs the battery'],
+  ['simple', 'save when the simple controller ', ' runs the battery'],
 ];
+const NAMES = { best: 'perfect foresight', 'best-for-tracker': 'the bill tracker', 'best-for-simple': 'the simple controller' };
 
 // Net saving as a share of the bill: two steps of loss, none, three steps of saving.
-const paint = (cell, view) => {
-  const x = cell[view] / cell.bill;
-  if (x === 0) return '';
-  return x > 0 ? `pay-${x < 0.02 ? 1 : x < 0.05 ? 2 : 3}` : `lose-${x > -0.02 ? 1 : 2}`;
-};
+const paint = (x) => (!x ? '' : x > 0 ? `save-${x < 0.02 ? 1 : x < 0.05 ? 2 : 3}` : `lose-${x > -0.02 ? 1 : 2}`);
+// The smallest savings and losses get a second decimal, so that none reads as zero.
+const share = (x) => percent(x, x !== 0 && Math.abs(x) < 0.0005 ? 2 : 1);
 
-/** `onOpen(row, charge, solar)` is called when a cell is chosen. Returns { mark } to outline the open case. */
-export function savingsMap({ map, comstock, onOpen }) {
-  const { rows, charges, solar, cells } = map, grid = byId('map'), at = (r, c, s) => cells.find((x) => x.row === r && x.charge === c && x.solar === s);
+/**
+ * `index` describes the map and `first` holds its cells without solar; `load(share)` fetches those of another solar
+ * share. `onOpen(row, charge, solar, battery)` is called when a cell is chosen. Returns { mark } to outline the open case.
+ */
+export function savingsMap({ index, first, load, comstock, battery, onOpen }) {
+  const { rows, charges, solar, costs, sizes, peakLasts: lasts } = index, grid = byId('map'), files = new Map([[0, first]]);
+  const pick = { size: 'best', costPerKw: battery.costPerKw, costPerKwh: battery.costPerKwh };
   let view = 'perfect', sun = 0, open = null, focus = null;
-  const lasts = rows.map((_, r) => at(r, 0, 0).peakLasts);
 
-  // Every saving here is a share of the yearly bill without a battery; the smallest ones get a second decimal.
-  const ofBill = (cell, key) => { const x = cell[key] / cell.bill; return percent(x, x !== 0 && Math.abs(x) < 0.0005 ? 2 : 1); };
-  const describe = (cell) => [
-    `$${charges[cell.charge]} demand charge, peak lasts ${lasts[cell.row].toFixed(1)} h`,
-    cell.kw > 0
-      ? [[null, ofBill(cell, 'perfect'), 'with perfect foresight'], [null, ofBill(cell, 'tracker'), 'with the bill tracker'], [null, ofBill(cell, 'simple'), 'with the simple controller'], [null, batterySize(cell), 'battery'],
-        [null, cell.best > 0 ? ofBill(cell, 'best') : 'No size', cell.best > 0 ? `with ${batterySize({ kw: cell.bestKw, kwh: cell.bestKwh })} and the bill tracker` : 'pays with the bill tracker'], [null, 'Net saving', 'as a share of the yearly bill']]
-      : [[null, 'No battery', 'pays here']],
-  ];
+  /** One cell as chosen above the map: the battery and three net savings as shares of the bill, or null if no battery saves. */
+  const at = (r, c) => {
+    const run = files.get(sun)[r * charges.length + c][sizes.indexOf(pick.size)][costs.indexOf(pick.costPerKw) * costs.length + costs.indexOf(pick.costPerKwh)];
+    return run ? { kw: run[0], kwh: run[1], perfect: run[2] / 10000, tracker: run[3] / 10000, simple: run[4] / 10000 } : null;
+  };
+  const describe = (r, c) => {
+    const cell = at(r, c);
+    return [`$${charges[c]} demand charge, peak lasts ${lasts[r].toFixed(1)} h`, cell
+      ? ['Net saving, as a share of the yearly bill', [null, share(cell.perfect), 'with perfect foresight'], [null, share(cell.tracker), 'with the bill tracker'], [null, share(cell.simple), 'with the simple controller'], [null, batterySize(cell), 'battery']]
+      : [[null, 'No battery', `saves here with ${NAMES[pick.size]}`]]];
+  };
 
   function drawCells() {
     const button = (r, c) => {
-      const cell = at(r, c, sun), [title, lines] = describe(cell), show = (e) => tip.at(e.currentTarget, title, lines), isOpen = open?.row === r && open?.charge === c;
+      const cell = at(r, c), [title, lines] = describe(r, c), show = (e) => tip.at(e.currentTarget, title, lines), isOpen = open?.row === r && open?.charge === c;
       return html('button', {
-        type: 'button', role: 'gridcell', class: `cell ${paint(cell, view)} ${isOpen ? 'open' : ''}`, 'data-at': `${r},${c}`, 'aria-selected': isOpen ? 'true' : 'false',
+        type: 'button', role: 'gridcell', class: `cell ${paint(cell?.[view])} ${isOpen ? 'open' : ''}`, 'data-at': `${r},${c}`, 'aria-selected': isOpen ? 'true' : 'false',
         tabindex: (open ?? { row: 0, charge: 0 }).row === r && (open ?? { row: 0, charge: 0 }).charge === c ? 0 : -1,
-        'aria-label': `${title}. ${lines.map(([, value, label]) => `${value} ${label}`).join(', ')}.`,
-        click: () => { tip.hide(); onOpen(r, c, sun); }, ...hover(show),
+        'aria-label': `${title}. ${lines.map((x) => (typeof x === 'string' ? x : `${x[1]} ${x[2]}`)).join(', ')}.`,
+        click: () => { tip.hide(); onOpen(r, c, sun, { ...pick }); }, ...hover(show),
       });
     };
     const body = html('div', { class: 'grid', role: 'grid', 'aria-label': 'Net saving by peak duration and demand charge', keydown: move },
@@ -51,8 +55,7 @@ export function savingsMap({ map, comstock, onOpen }) {
       html('span', { class: 'axis', 'aria-hidden': 'true' }, 'Demand charge, $ per kW each month'));
     grid.replaceChildren(body);
     if (focus) { grid.querySelector(`[data-at="${focus}"]`)?.focus({ preventScroll: true }); focus = null; }
-    const pct = (cell) => (cell[view] === 0 ? 'none' : ofBill(cell, view));
-    table(byId('map-table'), ['Peak lasts', ...charges.map((x) => `$${x}`)], rows.map((_, r) => [`${lasts[r].toFixed(1)} h`, ...charges.map((_, c) => pct(at(r, c, sun)))]));
+    table(byId('map-table'), ['Peak lasts', ...charges.map((x) => `$${x}`)], rows.map((_, r) => [`${lasts[r].toFixed(1)} h`, ...charges.map((_, c) => { const cell = at(r, c); return cell ? share(cell[view]) : 'none'; })]));
   }
 
   function move(e) {
@@ -63,11 +66,15 @@ export function savingsMap({ map, comstock, onOpen }) {
     grid.querySelector(`[data-at="${r + by[0]},${c + by[1]}"]`)?.focus();
   }
 
-  function drawTiles() {
-    const now = cells.filter((x) => x.solar === sun);
-    byId('views').replaceChildren(byId('views').querySelector('legend'), ...VIEWS.map(([id, label]) => html('label', {},
-      html('input', { type: 'radio', name: 'view', value: id, checked: id === view, change: () => { view = id; drawCells(); } }),
-      html('b', {}, `${now.filter((x) => x[id] > 0).length} `, html('small', {}, `of ${now.length}`)), html('span', {}, label[0], label[1] && term(label[1]), label[2]))));
+  const tiles = VIEWS.map(([id, before, after]) => {
+    const count = html('b', {});
+    byId('views').append(html('label', {}, html('input', { type: 'radio', name: 'view', value: id, checked: id === view, change: () => { view = id; drawCells(); } }), count, html('span', {}, before, term(id), after)));
+    return [id, count];
+  });
+  function draw() {
+    const now = rows.flatMap((_, r) => charges.map((_, c) => at(r, c)));
+    for (const [id, count] of tiles) count.replaceChildren(`${now.filter((x) => x?.[id] > 0).length} `, html('small', {}, `of ${now.length}`));
+    drawCells();
   }
 
   // Which rows the ComStock buildings belong to: each building is one dot, in the row whose peak is closest to its own.
@@ -90,14 +97,29 @@ export function savingsMap({ map, comstock, onOpen }) {
         }))));
   });
 
-  legend(byId('map-legend'), [['lose-2', 'cell', 'Loses over 2% of the bill'], ['lose-1', 'cell', 'Loses less'], ['', 'cell', 'No battery pays'], ['pay-1', 'cell', 'Saves under 2%'], ['pay-2', 'cell', '2 to 5%'], ['pay-3', 'cell', 'Over 5%']]);
-  const withSolar = byId('with-solar'), share = byId('solar-share');
-  const setSolar = () => { sun = withSolar.checked ? solar.indexOf(Number(share.value) / 100) : 0; drawTiles(); drawCells(); };
+  legend(byId('map-legend'), [['lose-2', 'cell', 'Loses over 2% of the bill'], ['lose-1', 'cell', 'Loses less'], ['', 'cell', 'No battery saves'], ['save-1', 'cell', 'Saves under 2%'], ['save-2', 'cell', '2 to 5%'], ['save-3', 'cell', 'Over 5%']]);
+
+  // The controls above the map. They start from whatever the form holds, since a reload can keep it as it was.
+  const size = byId('size-for'), withSolar = byId('with-solar'), portion = byId('solar-share'), problem = byId('map-problem');
+  size.addEventListener('change', () => { pick.size = size.value; draw(); });
+  for (const [id, key] of [['cost-kw', 'costPerKw'], ['cost-kwh', 'costPerKwh']]) {
+    const slider = byId(id), read = () => { pick[key] = costs[slider.value]; byId(`${id}-shown`).value = `$${pick[key]}`; slider.setAttribute('aria-valuetext', `$${pick[key]}`); };
+    slider.max = costs.length - 1;
+    slider.value = costs.indexOf(battery[key]);
+    slider.addEventListener('input', () => { read(); draw(); });
+    read();
+  }
+  async function setSolar() {
+    const wanted = () => (withSolar.checked ? solar.indexOf(Number(portion.value) / 100) : 0), next = wanted();
+    problem.textContent = '';
+    try { if (!files.has(next)) files.set(next, await load(solar[next])); } catch { problem.textContent = 'The map for this solar share could not be loaded. Try again.'; return; }
+    if (next === wanted()) { sun = next; draw(); } // the reader may have moved on while it loaded
+  }
   withSolar.addEventListener('change', setSolar);
-  share.addEventListener('change', () => { withSolar.checked = true; setSolar(); });
-  if (withSolar.checked) sun = solar.indexOf(Number(share.value) / 100); // a reload can keep the form as it was
-  drawTiles();
-  drawCells();
+  portion.addEventListener('change', () => { withSolar.checked = true; setSolar(); });
+  pick.size = size.value;
+  draw();
+  if (withSolar.checked) setSolar();
   drawTypes(types);
 
   return {

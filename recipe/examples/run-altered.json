@@ -2,8 +2,8 @@
   "format": "foresight-gap/run",
   "formatVersion": 1,
   "title": "Example: workshop with large motors",
-  "createdAt": "2026-12-23T13:25:27.683Z",
-  "engine": "1.1.0",
+  "createdAt": "2026-12-26T12:28:15.210Z",
+  "engine": "1.2.0",
   "market": {
     "id": "demo-market",
     "version": "1.1",
@@ -85,24 +85,24 @@
     "battery": {
       "kw": 35.377,
       "kwh": 95.081,
-      "installedCost": 63891.466,
-      "yearlyCost": 9755.908
+      "installedCost": 63891.451,
+      "yearlyCost": 9755.906
     },
     "nearMiss": null,
     "perfectForesight": {
-      "billSaving": 13175.446,
-      "netSaving": 3419.537,
+      "billSaving": 13175.447,
+      "netSaving": 3419.541,
       "paybackYears": 5.37
     },
     "billTracker": {
-      "billSaving": 10815.499,
-      "netSaving": 1059.591,
+      "billSaving": 10815.503,
+      "netSaving": 1059.596,
       "paybackYears": 6.699,
       "keptShare": 0.821
     },
     "simpleController": {
-      "billSaving": 10434.534,
-      "netSaving": 3419.537,
+      "billSaving": 10434.538,
+      "netSaving": 3419.541,
       "paybackYears": 6.978,
       "keptShare": 0.792
     },
@@ -151,5 +151,5 @@
     "One year, repeated: no battery fade, price trend or tax.",
     "The rates and costs come from a made-up market unless a source is given."
   ],
-  "fingerprint": "sha256:0104bf5961e6283acb472e1e5ed425c3c153d834fc9d6eec59c4b447e8b30dc1"
+  "fingerprint": "sha256:315987b07af2e15ef683ea2fd4edfdf2a2a4dbea57ab38280d180c7e33993976"
 }

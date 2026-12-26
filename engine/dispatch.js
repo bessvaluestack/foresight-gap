@@ -1,5 +1,5 @@
 // The electricity bill, and the three ways this demo runs a battery against it:
-//   perfectForesight   a linear program that sees the whole year (the ceiling)
+//   optimizer          a linear program that sees the whole year (the ceiling)
 //   controller, twice  a rule that knows the past and today's published prices. The simple one sets its aim once
 //                      a month; the bill tracker works it out again each morning, against the bill so far
 
@@ -33,31 +33,36 @@ export function yearlyCost(b) {
 
 // ---------------------------------------------------------------- perfect foresight
 
-const num = (x) => (Math.abs(x) < 5e-7 ? 0 : x).toFixed(6);
-
 // One linear program for any set of hours. `steps` lists them; each block in `blocks` is a run of
-// consecutive steps whose battery ends as full as it began.
-//   g grid import, x export, c charge, d discharge, s stored energy at the start of the hour,
-//   m the month's peak, P and E the battery's kW and kWh
-function program({ steps, blocks, demand }, battery, size) {
-  const eta = Math.sqrt(battery.roundTripEfficiency), cost = yearlyCost(battery), wear = battery.wearPerKwh;
-  const goal = [], rows = [], bounds = [];
-  steps.forEach((k, i) => {
+// consecutive steps whose battery ends as full as it began. Columns, one of each per step:
+//   g grid import, x export (only with spare solar), c charge, d discharge, s stored energy at the start of the hour
+// and then the twelve monthly peaks m, and the battery's kW and kWh, P and E.
+function program({ steps, blocks, demand }, battery) {
+  const eta = Math.sqrt(battery.roundTripEfficiency), cost = [], high = [], low = [], top = [], starts = [0], indices = [], values = [];
+  const column = (c, u = Infinity) => { high.push(u); return cost.push(c) - 1; };
+  const row = (terms, l, u) => { for (const [i, v] of terms) { indices.push(i); values.push(v); } starts.push(indices.length); low.push(l); top.push(u); };
+  const at = { g: [], x: [], c: [], d: [], s: [] };
+  for (const k of steps) {
     const spare = Math.max(0, -k.net); // solar beyond the load; only this may be exported
-    goal.push(`+ ${num(k.price * k.weight)} g${i} + ${num(wear * k.weight)} d${i}${spare ? ` - ${num(k.credit * k.weight)} x${i}` : ''}`);
-    rows.push(`a${i}: g${i}${spare ? ` - x${i}` : ''} - c${i} + d${i} = ${num(k.net)}`);
-    rows.push(`b${i}: c${i} + d${i} - P <= 0`);
-    rows.push(`f${i}: s${i} - E <= 0`);
-    rows.push(`h${i}: g${i} - m${k.month} <= 0`);
-    if (spare) bounds.push(`x${i} <= ${num(spare)}`);
-  });
-  for (const block of blocks) {
-    block.forEach((i, j) => rows.push(`k${i}: s${block[(j + 1) % block.length]} - s${i} - ${num(eta)} c${i} + ${num(1 / eta)} d${i} = 0`));
+    at.g.push(column(k.price * k.weight));
+    at.x.push(spare ? column(-k.credit * k.weight, spare) : -1);
+    at.c.push(column(0));
+    at.d.push(column(battery.wearPerKwh * k.weight));
+    at.s.push(column(0));
   }
-  for (let m = 0; m < 12; m++) goal.push(`+ ${num(demand[m])} m${m}`);
-  goal.push(`+ ${num(cost.perKw)} P + ${num(cost.perKwh)} E`);
-  bounds.push(size ? `P = ${num(size.kw)}` : 'P <= 100000', size ? `E = ${num(size.kwh)}` : 'E <= 1000000');
-  return `Minimize\n goal: ${goal.join('\n ')}\nSubject To\n ${rows.join('\n ')}\nBounds\n ${bounds.join('\n ')}\nEnd\n`;
+  at.m = demand.map((x) => column(x));
+  at.P = column(0);
+  at.E = column(0);
+  steps.forEach((k, i) => {
+    row([[at.g[i], 1], ...(at.x[i] < 0 ? [] : [[at.x[i], -1]]), [at.c[i], -1], [at.d[i], 1]], k.net, k.net);
+    row([[at.c[i], 1], [at.d[i], 1], [at.P, -1]], -Infinity, 0);
+    row([[at.s[i], 1], [at.E, -1]], -Infinity, 0);
+    row([[at.g[i], 1], [at.m[k.month], -1]], -Infinity, 0);
+  });
+  for (const block of blocks) block.forEach((i, j) => row([[at.s[block[(j + 1) % block.length]], 1], [at.s[i], -1], [at.c[i], -eta], [at.d[i], 1 / eta]], 0, 0));
+  const reals = (a) => Float64Array.from(a), size = { numCols: cost.length, numRows: low.length };
+  const matrix = { ...size, format: 'csr', starts: Int32Array.from(starts), indices: Int32Array.from(indices), values: reals(values) };
+  return { at, lp: { ...size, sense: 1, offset: 0, colCost: reals(cost), colLower: new Float64Array(cost.length), colUpper: reals(high), rowLower: reals(low), rowUpper: reals(top), matrix } };
 }
 
 const wholeYear = (net, { price, credit, demand }) => ({
@@ -87,40 +92,43 @@ function typicalDays(net, { price, credit, demand }) {
   return { steps, blocks, demand };
 }
 
-async function optimum(solver, lp) {
-  const r = await solver.solve(lp);
-  if (r.Status !== 'Optimal') throw new Error(`The solver stopped without an answer (${r.Status}).`);
-  return r;
-}
+const OPTIMAL = 7; // HiGHS's code for a proven optimum
 
 /**
- * The best a battery could do knowing every hour of the year in advance.
- * Sizes the battery too, unless `size` fixes it. Returns the size, hourly flows and the year's bill.
+ * The best a battery could do knowing every hour of the year in advance. `solve` picks the battery's size too, unless
+ * it is given one, and may be called again with another size or other battery costs: that is much quicker than starting
+ * over. It returns the size, the bill saving, the hourly flows and the year's bill. `quick` works from typical days
+ * only, for a first estimate about twenty times sooner, and leaves out the flows. Close the optimizer when done.
  */
-export async function perfectForesight(solver, net, tariff, battery, size) {
-  const r = await optimum(solver, program(wholeYear(net, ratesOf(tariff)), battery, size));
-  const read = (name) => (r.Columns[name] ? r.Columns[name].Primal : 0);
-  const out = { kw: read('P'), kwh: read('E'), objective: r.ObjectiveValue };
-  for (const [key, letter] of [['grid', 'g'], ['sold', 'x'], ['charge', 'c'], ['discharge', 'd'], ['stored', 's']]) {
-    out[key] = Float64Array.from({ length: HOURS }, (_, t) => Math.max(0, read(letter + t)));
-  }
-  out.bill = yearBill(out.grid, out.sold, tariff);
-  return out;
-}
-
-/** Size and bill saving from typical days only: about twenty times faster, for a first estimate. */
-export async function quickEstimate(solver, net, tariff, battery, size) {
-  const days = typicalDays(net, ratesOf(tariff)), cost = yearlyCost(battery);
-  const r = await optimum(solver, program(days, battery, size));
-  const kw = r.Columns.P.Primal, kwh = r.Columns.E.Primal;
-  const peaks = new Float64Array(12);
+export function optimizer(solver, net, tariff, battery, { quick = false } = {}) {
+  const rates = ratesOf(tariff), days = quick ? typicalDays(net, rates) : wholeYear(net, rates), { lp, at } = program(days, battery), open = solver.open(lp);
   let before = 0;
-  for (const k of days.steps) {
-    before += k.weight * (Math.max(0, k.net) * k.price - Math.max(0, -k.net) * k.credit);
-    peaks[k.month] = Math.max(peaks[k.month], k.net);
-  }
-  before += peaks.reduce((sum, x, m) => sum + x * days.demand[m], 0);
-  return { kw, kwh, billSaving: before - (r.ObjectiveValue - cost.perKw * kw - cost.perKwh * kwh) };
+  if (quick) {
+    const peaks = new Float64Array(12);
+    for (const k of days.steps) {
+      before += k.weight * (Math.max(0, k.net) * k.price - Math.max(0, -k.net) * k.credit);
+      peaks[k.month] = Math.max(peaks[k.month], k.net);
+    }
+    before += peaks.reduce((sum, x, m) => sum + x * days.demand[m], 0);
+  } else before = billWithout(net, tariff).total;
+  return {
+    async solve(size = null, costs = battery, { fresh = false } = {}) {
+      const cost = yearlyCost(costs);
+      const { status, objective, values } = await open.solve({
+        costs: [[at.P, cost.perKw], [at.E, cost.perKwh]],
+        bounds: size ? [[at.P, size.kw, size.kw], [at.E, size.kwh, size.kwh]] : [[at.P, 0, 100000], [at.E, 0, 1000000]],
+      }, { fresh });
+      if (status !== OPTIMAL) throw new Error(`The solver stopped without an answer (status ${status}).`);
+      const out = { kw: values[at.P], kwh: values[at.E], objective };
+      if (quick) return { ...out, billSaving: before - (objective - cost.perKw * out.kw - cost.perKwh * out.kwh) };
+      for (const [key, letter] of [['grid', 'g'], ['sold', 'x'], ['charge', 'c'], ['discharge', 'd'], ['stored', 's']]) {
+        out[key] = Float64Array.from(at[letter], (i) => (i < 0 ? 0 : Math.max(0, values[i])));
+      }
+      out.bill = yearBill(out.grid, out.sold, tariff);
+      return { ...out, billSaving: before - out.bill.total };
+    },
+    close: () => open.close(),
+  };
 }
 
 // ---------------------------------------------------------------- the two controllers without a forecast
@@ -210,14 +218,19 @@ export function controller(net, tariff, battery, size, { aimDays, every } = RULE
   return { kw, kwh, grid, sold, charge, discharge, stored, cap, bill: yearBill(grid, sold, tariff) };
 }
 
-/** The battery size that suits a controller best, by trying sizes, `first` among them, and then refining around the winner. */
-export function bestForController(net, tariff, battery, rule, first = null) {
+/**
+ * The battery size that suits a controller best, by trying sizes, `first` among them, and then refining around the
+ * winner. `known` keeps the bill savings already worked out, to search again with other battery costs.
+ */
+export function bestForController(net, tariff, battery, rule, first = null, known = new Map()) {
   const cost = yearlyCost(battery), before = billWithout(net, tariff).total;
   let peak = 0;
   for (const x of net) peak = Math.max(peak, x);
   let best = { kw: 0, kwh: 0, billSaving: 0, netSaving: 0 };
   const attempt = (kw, hours) => {
-    const kwh = kw * hours, billSaving = before - controller(net, tariff, battery, { kw, kwh }, rule).bill.total;
+    const kwh = kw * hours, key = `${kw} ${kwh}`;
+    if (!known.has(key)) known.set(key, before - controller(net, tariff, battery, { kw, kwh }, rule).bill.total);
+    const billSaving = known.get(key);
     const netSaving = billSaving - cost.perKw * kw - cost.perKwh * kwh - cost.fixed;
     if (netSaving > best.netSaving) best = { kw, kwh, billSaving, netSaving };
   };

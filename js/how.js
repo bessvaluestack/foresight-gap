@@ -15,7 +15,7 @@ const STORIES = {
   ],
   simple: [
     (d) => `Its aim of ${aims(d, 'simple')} kW, set on 1 December from the days before, is about right. It holds.`,
-    (d) => `Its aim of ${aims(d, 'simple')} kW was set on 1 October, from hot September days. The load never gets there, so it sees nothing to defend. It saves its energy for the dear evening hours and the spike goes through.`,
+    (d) => `Its aim of ${aims(d, 'simple')} kW was set on 1 October, from hot September days. The load never gets there, so it sees nothing to defend. It saves its energy for the expensive evening hours and the spike goes through.`,
     (d) => `It set ${aims(d, 'simple')} kW at the start of the month and keeps to it. The battery just lasts the day.`,
   ],
   tracker: [
@@ -84,4 +84,4 @@ table(byId('days-table'), ['Day and hour', 'No battery', 'Perfect', 'Tracker', '
 const share = (x) => `${whole(100 * x.keptShare)}%`, net = (x) => `${x.netSaving > 0 ? 'gains' : 'loses'} ${money(Math.abs(x.netSaving))}`;
 byId('gap-result').textContent = `The bill tracker keeps ${share(billTracker)} of the bill saving and the simple controller ${share(simpleController)}. After paying for the battery, the project ${net(perfectForesight)} a year with perfect foresight, ${net(billTracker)} with the bill tracker and ${net(simpleController)} with the simple controller.`;
 chart(byId('bars'), savingBars)({ battery, perfectForesight, billTracker, simpleController });
-byId('best-example').textContent = `In the example above that gives ${batterySize(battery)}, or ${money(battery.installedCost)} installed. With perfect foresight it saves ${money(perfectForesight.billSaving)} a year on the bill and costs ${money(battery.yearlyCost)} a year, which leaves ${money(perfectForesight.netSaving)}.`;
+byId('best-example').textContent = `Sized for perfect foresight, the example above gets ${batterySize(battery)}, or ${money(battery.installedCost)} installed. With perfect foresight that saves ${money(perfectForesight.billSaving)} a year on the bill and costs ${money(battery.yearlyCost)} a year, which leaves ${money(perfectForesight.netSaving)}.`;

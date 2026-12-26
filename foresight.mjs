@@ -18,6 +18,7 @@ A case uses market/demo-market.json unless it names another: "market": "my-marke
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const money = (x) => `${x < 0 ? '-' : ''}$${Math.abs(Math.round(x)).toLocaleString('en-US')}`;
 const solver = createSolver({ timeLimit: 120 });
+const SIZED = { best: 'Best battery, perfect foresight   ', 'best-for-tracker': 'Best battery, bill tracker        ', 'best-for-simple': 'Best battery, simple controller   ' };
 
 function readJson(path) {
   if (!path) throw new Error('Name a file. Run without arguments for help.');
@@ -47,14 +48,14 @@ const commands = {
     const out = flag === '-o' && target ? target : 'run.json';
     writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
     const b = r.battery, near = r.nearMiss, unsourced = own.filter((c) => !c.source).length;
-    const none = near ? `none pays; the closest, ${near.kw.toFixed(0)} kW / ${near.kwh.toFixed(0)} kWh, would lose ${money(-near.netSaving)} a year` : 'none pays';
+    const none = near ? `none saves money; the closest, ${near.kw.toFixed(0)} kW / ${near.kwh.toFixed(0)} kWh, would lose ${money(-near.netSaving)} a year` : 'none saves money';
     console.log(`${record.title}
   Bill without a battery               ${money(r.billBefore.total)} a year
-  Best battery, perfect foresight      ${b.kw ? `${b.kw.toFixed(0)} kW / ${b.kwh.toFixed(0)} kWh, ${money(b.installedCost)} installed` : none}
+  ${SIZED[inputs.battery.size] ?? 'Your battery                      '}   ${b.kw ? `${b.kw.toFixed(0)} kW / ${b.kwh.toFixed(0)} kWh, ${money(b.installedCost)} installed` : none}
 ${b.kw ? `  Net saving, perfect foresight        ${money(r.perfectForesight.netSaving)} a year (the ceiling)
   Net saving, bill tracker             ${money(r.billTracker.netSaving)} a year (same battery)
   Net saving, simple controller        ${money(r.simpleController.netSaving)} a year (same battery)
-` : ''}  Best size for the bill tracker       ${r.bestForTracker.kw ? `${r.bestForTracker.kw.toFixed(0)} kW / ${r.bestForTracker.kwh.toFixed(0)} kWh, ${money(r.bestForTracker.netSaving)} a year` : 'no size pays'}
+` : ''}  Best size for the bill tracker       ${r.bestForTracker.kw ? `${r.bestForTracker.kw.toFixed(0)} kW / ${r.bestForTracker.kwh.toFixed(0)} kWh, ${money(r.bestForTracker.netSaving)} a year` : 'no size saves money'}
   Checks passed                        ${checks.filter((c) => c.pass).length} of ${checks.length}
   Your inputs without a source         ${unsourced} of ${own.length}
 Wrote ${out}`);
@@ -75,7 +76,7 @@ Wrote ${out}`);
   fields([name]) {
     const market = loadMarket(name), first = (table) => Object.keys(table)[0];
     const types = (table) => Object.entries(table).map(([k, v]) => `${k} (${v.label})`).join(', ');
-    console.log(`building.type: ${types(market.buildings)}\ntariff.type: ${types(market.tariffs)}\nbattery.size: "best", or { "kw": 100, "kwh": 200 }\n`);
+    console.log(`building.type: ${types(market.buildings)}\ntariff.type: ${types(market.tariffs)}\nbattery.size: "best" (for perfect foresight), "best-for-tracker", "best-for-simple", or { "kw": 100, "kwh": 200 }\n`);
     const base = { building: market.buildings[first(market.buildings)], tariff: market.tariffs[first(market.tariffs)], solar: market.solar, battery: market.battery };
     for (const f of FIELDS) console.log(`${f.path.padEnd(28)} ${`${f.min} to ${f.max} ${f.unit}`.padEnd(26)} default ${String(readPath(base, f.path)).padEnd(7)} ${f.label}: ${f.note}`);
     console.log(`\nDefaults shown are for "${first(market.buildings)}" and "${first(market.tariffs)}". Each type has its own.`);

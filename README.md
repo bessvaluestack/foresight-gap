@@ -4,15 +4,15 @@ By Nick Turchak, [Valuestack](https://valuestack.info/)
 
 **[Open the demo](https://bessvaluestack.github.io/foresight-gap/)**
 
-[![The savings map: where a battery still pays when a bill tracker runs it](img/preview.png)](https://bessvaluestack.github.io/foresight-gap/)
+[![The savings map: where a battery still saves money when a bill tracker runs it](img/preview.png)](https://bessvaluestack.github.io/foresight-gap/)
 
-An optimizer that sees the whole year in advance finds the most a battery can save. A controller that lives through that year hour by hour saves less. The difference is the **foresight gap**, and it can decide whether a commercial or industrial (C&I) storage project pays.
+An optimizer that sees the whole year in advance finds the most a battery can save. A controller that lives through that year hour by hour saves less. The difference is the **foresight gap**, and it can decide whether a commercial or industrial (C&I) storage project saves money.
 
 This small calculator measures the gap. The market is made up and the loads are generated, so the numbers are an illustration, not advice.
 
 ## What is on the page
 
-- **A savings map.** Eight 200 kW buildings at nine demand charges, without solar or with solar offsetting 20% to 80% of yearly use, seen four ways: with perfect foresight, with a bill tracker or a simple controller running the same battery, and with a battery sized for the bill tracker.
+- **A savings map.** Eight 200 kW buildings at nine demand charges, run with perfect foresight, by a bill tracker or by a simple controller. Choose which of the three the battery is sized for, what a kW and a kWh cost ($150 to $400 each), and how much solar the building has (none, or 20% to 80% of yearly use). All 62,208 combinations were solved in advance.
 - **A Closer Look.** Change the load, the tariff or the battery, and see the day each month's peak was set.
 - **How the three controllers work.** A separate page shows them on the same three sample days.
 - **Forty modelled buildings.** The same test on loads from ComStock, the US national model of commercial buildings.

@@ -8,7 +8,7 @@ import { setUpAudit } from './audit.js';
 import { buildingStrip, dayChart, dayShapes, loadShapes, monthlyPeaks, priceChart, priceShapes, savingBars } from './charts.js';
 import { makeControls } from './controls.js';
 import { byId, chart, html, legend, table } from './draw.js';
-import { batterySize, capital, cents, money, percent, whole } from './format.js';
+import { batterySize, capital, money, perKwh, percent, whole } from './format.js';
 import { savingsMap } from './map.js';
 import { latestOnly, makeRunner } from './runner.js';
 import { fillTerms, term } from './terms.js';
@@ -19,12 +19,12 @@ const load = async (path) => {
   if (!r.ok) throw new Error(`Could not load ${path}.`);
   return r.json();
 };
-const [market, map, comstock] = await Promise.all(['../market/demo-market.json', '../data/map.json', '../data/comstock.json'].map(load));
+const [market, index, bare, comstock] = await Promise.all(['../market/demo-market.json', '../data/map/index.json', '../data/map/solar-0.json', '../data/comstock.json'].map(load));
 
 // ---------------------------------------------------------------- one case
 
-const cellCase = (r, c, s) => ({ building: { type: 'generic', ...map.rows[r] }, tariff: { type: 'mixed', demandCharge: map.charges[c] }, solar: { shareOfUse: map.solar[s] }, battery: {} });
-const START = cellCase(2, map.charges.indexOf(30), 0); // the generic building as the market file has it
+const cellCase = (r, c, s, battery = {}) => ({ building: { type: 'generic', ...index.rows[r] }, tariff: { type: 'mixed', demandCharge: index.charges[c] }, solar: { shareOfUse: index.solar[s] }, battery });
+const START = cellCase(2, index.charges.indexOf(30), 0); // the generic building as the market file has it
 const quick = makeRunner(), full = makeRunner(), status = byId('status'), results = byId('results'), save = byId('save');
 const drawBars = chart(byId('bars'), savingBars), drawMonths = chart(byId('months'), monthlyPeaks), drawDay = chart(byId('day'), dayChart), drawShape = chart(byId('shape'), loadShapes), drawPrices = chart(byId('prices'), priceChart);
 let turn = 0, solved = null, timers = [];
@@ -54,7 +54,7 @@ const estimate = latestOnly(async ({ inputs, mine }) => {
   try {
     const { result } = await quick.run({ kind: 'quick', inputs });
     if (mine !== turn || solved?.mine === mine) return;
-    showResult(result);
+    showResult(result, inputs);
     tell('First estimate from typical days. Now solving all 8,760 hours…');
   } catch { /* the full run reports what went wrong */ }
 });
@@ -65,7 +65,7 @@ async function solve({ inputs, own, mine }) {
     const run = await full.run({ kind: 'full', inputs });
     if (mine !== turn) return;
     solved = { mine, inputs, own, ...run };
-    showResult(run.result);
+    showResult(run.result, inputs);
     showHours();
     results.classList.remove('working');
     const passed = run.checks.filter((c) => c.pass).length;
@@ -76,13 +76,15 @@ async function solve({ inputs, own, mine }) {
   }
 }
 
-function showResult(r) {
-  const p = r.perfectForesight.netSaving, b = r.billTracker.netSaving, s = r.simpleController.netSaving, best = r.bestForTracker, has = r.battery.kw > 0;
+const SIZED = { best: 'perfect foresight', 'best-for-tracker': 'the bill tracker', 'best-for-simple': 'the simple controller' };
+
+function showResult(r, { battery: { size } }) {
+  const p = r.perfectForesight.netSaving, b = r.billTracker.netSaving, s = r.simpleController.netSaving, has = r.battery.kw > 0;
   const answer = byId('answer'), strong = (x) => html('strong', {}, x);
-  if (!has) answer.replaceChildren('No battery pays here, even with perfect foresight.', r.nearMiss ? ` The closest, ${batterySize(r.nearMiss)}, would lose ${money(-r.nearMiss.netSaving)} a year.` : '');
+  if (!has) answer.replaceChildren(size === 'best' ? 'No battery saves money here, even with perfect foresight.' : `No battery of any size saves money here with ${SIZED[size]}.`, r.nearMiss ? ` The closest, ${batterySize(r.nearMiss)}, would lose ${money(-r.nearMiss.netSaving)} a year.` : '');
   else {
-    const pays = [[p, 'perfect foresight'], [b, 'the bill tracker'], [s, 'the simple controller']].filter(([x]) => x > 0).map(([, name]) => name);
-    const lead = pays.length === 3 ? 'The battery pays with all three' : pays.length ? `The battery pays ${pays.length === 1 ? 'only ' : ''}with ${pays.join(' and ')}` : 'This battery loses money with all three';
+    const saves = [[p, 'perfect foresight'], [b, 'the bill tracker'], [s, 'the simple controller']].filter(([x]) => x > 0).map(([, name]) => name);
+    const lead = saves.length === 3 ? 'The battery saves money with all three' : saves.length ? `The battery saves money ${saves.length === 1 ? 'only ' : ''}with ${saves.join(' and ')}` : 'This battery loses money with all three';
     answer.replaceChildren(`${lead}. A year nets `, strong(money(p)), ' with perfect foresight, ', strong(money(b)), ' with the bill tracker and ', strong(money(s)), ' with the simple controller.');
   }
 
@@ -90,10 +92,9 @@ function showResult(r) {
   if (has) drawBars(r);
   const years = (x) => (x === null ? 'never' : `${x.toFixed(1)} years`), kept = (x) => (x.keptShare > 0 ? percent(x.keptShare) : 'none');
   const facts = [
-    has && ['Battery', `${batterySize(r.battery)}, ${money(r.battery.installedCost)} installed`],
+    has && ['Battery', `${batterySize(r.battery)}${SIZED[size] ? `, sized for ${SIZED[size]}` : ''}, ${money(r.battery.installedCost)} installed`],
     has && ['Bill saving kept', `${kept(r.billTracker)} with the bill tracker, ${kept(r.simpleController)} with the simple controller`],
     has && ['Simple payback', `${years(r.perfectForesight.paybackYears)} with perfect foresight, ${years(r.billTracker.paybackYears)} with the bill tracker, ${years(r.simpleController.paybackYears)} with the simple controller`],
-    ['Best size for the bill tracker', best.kw > 0 ? `${batterySize(best)}, which nets ${money(best.netSaving)} a year` : 'none pays'],
     ['Bill without a battery', `${money(r.billBefore.total)} a year, ${percent(r.billBefore.demand / r.billBefore.total)} of it demand charges`],
   ];
   byId('facts').replaceChildren(...facts.filter(Boolean).flatMap(([k, v]) => [html('dt', {}, k), html('dd', {}, v)]));
@@ -112,10 +113,10 @@ function showShape(kw, about, type) {
 
 function showPrices(tariff) {
   const rates = ratesOf(tariff), shapes = priceShapes(rates), top = rates.price.reduce((a, b) => Math.max(a, b), 0), [winter, summer] = [rates.demand[0], rates.demand[6]].map((x) => `$${x.toFixed(2)}`);
-  byId('prices-note').textContent = `Supply plus delivery, by hour of day. The dearest hour of the year costs ${cents(top)}. The demand charge is ${winter === summer ? `${summer} all year` : `${summer} per kW from June to September and ${winter} in other months`}.`;
+  byId('prices-note').textContent = `Supply plus delivery in $/kWh, by hour of day. The most expensive hour of the year costs ${perKwh(top, 2)}. The demand charge is ${winter === summer ? `${summer} all year` : `${summer} per kW from June to September and ${winter} in other months`}.`;
   legend(byId('prices-legend'), [['load', 'line', 'Average day'], ['band', '', 'Nine days in ten'], ['', 'dash', 'Delivery part']]);
   drawPrices(shapes);
-  table(byId('prices-table'), ['Hour', ...shapes.map((s) => s.label)], Array.from({ length: 24 }, (_, h) => [`${h}:00`, ...shapes.map((s) => cents(s.mean[h], 1))]));
+  table(byId('prices-table'), ['Hour', ...shapes.map((s) => s.label)], Array.from({ length: 24 }, (_, h) => [`${h}:00`, ...shapes.map((s) => perKwh(s.mean[h]))]));
 }
 
 function showHours(month = null) {
@@ -131,7 +132,7 @@ function showHours(month = null) {
 
   const both = simple ? [['load', 'line', 'Without a battery'], ['perfect', 'dot', 'Perfect foresight'], ['tracker', 'dot', 'Bill tracker'], ['simple', 'dot', 'Simple controller']] : [['load', 'line', 'Without a battery']];
   legend(byId('months-legend'), both);
-  byId('months-note').textContent = simple ? `The highest hour of each month, in kW. Against perfect foresight, extra peaks cost ${money(sum(over(tracker)))} a year in demand charges with the bill tracker and ${money(sum(over(simple)))} with the simple controller. Pick a month to see its day.` : 'The highest hour of each month, in kW. No battery pays here, so there is only the load.';
+  byId('months-note').textContent = simple ? `The highest hour of each month, in kW. Against perfect foresight, extra peaks cost ${money(sum(over(tracker)))} a year in demand charges with the bill tracker and ${money(sum(over(simple)))} with the simple controller. Pick a month to see its day.` : 'The highest hour of each month, in kW. No battery saves money here, so there is only the load.';
   drawMonths({ peaks: { none: [...none], simple: simple && [...simple.bill.peaks], tracker: tracker && [...tracker.bill.peaks], perfect: perfect && [...perfect.bill.peaks] }, selected: m, onSelect: (k) => { showHours(k); byId('months').querySelectorAll('.pick')[k]?.focus({ preventScroll: true }); } });
   table(byId('months-table'), ['Month', 'No battery', ...(simple ? ['Perfect', 'Tracker', 'Simple'] : [])], MONTHS.map((name, k) => [name, whole(none[k]), ...(simple ? [whole(perfect.bill.peaks[k]), whole(tracker.bill.peaks[k]), whole(simple.bill.peaks[k])] : [])]));
 
@@ -142,7 +143,7 @@ function showHours(month = null) {
     : `The bill tracker held ${MONTH_NAMES[m]} to ${whole(B)} kW, as well as perfect foresight. The simple controller let ${whole(S)} kW through.`;
   drawDay({ hours, day, price });
   const from = Math.max(0, Math.min(362, day - 1)) * 24;
-  table(byId('day-table'), ['Hour', 'No battery', ...(simple ? ['Perfect', 'Tracker', 'Simple', 'Stored, perfect', 'Stored, tracker', 'Stored, simple'] : []), 'Price'], Array.from({ length: 72 }, (_, i) => from + i).map((t) => [`${dayLabel(DAY[t])}, ${t % 24}:00`, whole(net[t]), ...(simple ? [...[perfect, tracker, simple].map((r) => whole(r.grid[t] - r.sold[t])), ...[perfect, tracker, simple].map((r) => whole(r.stored[t]))] : []), cents(price[t], 1)]));
+  table(byId('day-table'), ['Hour', 'No battery', ...(simple ? ['Perfect', 'Tracker', 'Simple', 'Stored, perfect', 'Stored, tracker', 'Stored, simple'] : []), 'Price'], Array.from({ length: 72 }, (_, i) => from + i).map((t) => [`${dayLabel(DAY[t])}, ${t % 24}:00`, whole(net[t]), ...(simple ? [...[perfect, tracker, simple].map((r) => whole(r.grid[t] - r.sold[t])), ...[perfect, tracker, simple].map((r) => whole(r.stored[t]))] : []), perKwh(price[t])]));
 }
 
 // Why the bill tracker let its monthly peak through, read off the hour it happened.
@@ -168,17 +169,17 @@ save.addEventListener('click', async () => {
 const drawBuildings = chart(byId('buildings'), buildingStrip), count = (n, of) => (n === 0 ? 'none' : n === of ? `all ${n}` : String(n));
 function showBuildings(k) {
   const groups = savings.types.map(({ type }) => ({ type, list: comstock.buildings.filter((b) => b.type === type).map((b) => ({ ...b, ...b.runs[k], perfect: b.runs[k].perfect / b.runs[k].bill, tracker: b.runs[k].tracker / b.runs[k].bill, simple: b.runs[k].simple / b.runs[k].bill, perfectMoney: b.runs[k].perfect, trackerMoney: b.runs[k].tracker, simpleMoney: b.runs[k].simple })).sort((a, b) => b.perfect - a.perfect) }));
-  const all = groups.flatMap((g) => g.list), pays = all.filter((b) => b.perfect > 0).length, tracked = all.filter((b) => b.tracker > 0).length, still = all.filter((b) => b.simple > 0).length, resized = all.filter((b) => b.best > 0).length;
-  byId('buildings-note').replaceChildren(`At a $${comstock.charges[k]} demand charge a battery pays in ${count(pays, 40)} of 40 buildings with perfect foresight `, term('perfect'), '. With the same batteries, it pays in ', `${count(tracked, 40)} with the bill tracker `, term('tracker'), ` (${count(resized, 40)} with batteries sized for it) and in ${count(still, 40)} with the simple controller `, term('simple'), '.');
+  const all = groups.flatMap((g) => g.list), saves = all.filter((b) => b.perfect > 0).length, tracked = all.filter((b) => b.tracker > 0).length, still = all.filter((b) => b.simple > 0).length, resized = all.filter((b) => b.best > 0).length;
+  byId('buildings-note').replaceChildren(`At a $${comstock.charges[k]} demand charge a battery saves money in ${count(saves, 40)} of 40 buildings with perfect foresight `, term('perfect'), '. With the same batteries, it saves money in ', `${count(tracked, 40)} with the bill tracker `, term('tracker'), ` (${count(resized, 40)} with batteries sized for it) and in ${count(still, 40)} with the simple controller `, term('simple'), '.');
   drawBuildings({ groups, demandCharge: comstock.charges[k] });
   table(byId('buildings-table'), ['Building', 'Peak kW', 'Peak lasts', 'Battery', 'Perfect foresight', 'Bill tracker', 'Simple controller'], groups.flatMap((g) => g.list.map((b) => [`${capital(g.type)} ${b.id}`, whole(b.peakKw), `${b.peakLasts.toFixed(1)} h`, b.kw > 0 ? batterySize(b) : 'none', b.kw > 0 ? money(b.perfectMoney) : '', b.kw > 0 ? money(b.trackerMoney) : '', b.kw > 0 ? money(b.simpleMoney) : ''])));
 }
 
 // ---------------------------------------------------------------- start
 
-const savings = savingsMap({ map, comstock, onOpen: (r, c, s) => { openCase(cellCase(r, c, s)); byId('case-title').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } });
+const savings = savingsMap({ index, first: bare, load: (share) => load(`../data/map/solar-${Math.round(100 * share)}.json`), comstock, battery: market.battery, onOpen: (r, c, s, battery) => { openCase(cellCase(r, c, s, battery)); byId('case-title').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } });
 const controls = makeControls({ market, start: START, onChange: openCase });
-legend(byId('buildings-legend'), [['perfect', 'dot', 'Perfect foresight'], ['tracker', 'dot', 'Bill tracker, same battery'], ['simple', 'dot', 'Simple controller, same battery'], ['load', 'dot', 'No battery pays']]);
+legend(byId('buildings-legend'), [['perfect', 'dot', 'Perfect foresight'], ['tracker', 'dot', 'Bill tracker, same battery'], ['simple', 'dot', 'Simple controller, same battery'], ['load', 'dot', 'No battery saves']]);
 byId('charges').append(...comstock.charges.map((x, k) => html('label', {}, html('input', { type: 'radio', name: 'charge', checked: k === 1, change: () => showBuildings(k) }), ` $${x} per kW`)));
 showBuildings(1);
 fillTerms();

@@ -1,6 +1,6 @@
 ---
 name: storage-savings-screen
-description: Estimate what a battery would save a commercial or industrial building, and how much of that saving depends on knowing the future. Use when someone asks whether storage pays at a site, what size fits, or how far to trust an optimizer's savings figure. Runs a local calculator on generated loads and prices in a made-up market, so its results are for learning, not for investment decisions.
+description: Estimate what a battery would save a commercial or industrial building, and how much of that saving depends on knowing the future. Use when someone asks whether storage saves money at a site, what size fits, or how far to trust an optimizer's savings figure. Runs a local calculator on generated loads and prices in a made-up market, so its results are for learning, not for investment decisions.
 ---
 
 # Storage savings screen
@@ -42,9 +42,9 @@ This calculator cannot read meter data or bills. If the question needs them, say
 
 Use this order, in plain sentences:
 
-1. The answer: does a battery pay with perfect foresight, and does it still pay with the bill tracker and with the simple controller? If none pays even with perfect foresight, say so and give the record's `nearMiss`: the battery that came closest, and what it would lose. That field is empty when a battery does pay, and it says nothing about the other two.
+1. The answer: does a battery save money with perfect foresight, and does it still save with the bill tracker and with the simple controller? If none does even with perfect foresight, say so and give the record's `nearMiss`: the battery that came closest, and what it would lose. That field is empty when a battery does save money, and it says nothing about the other two.
 2. All three net savings a year, the battery's size and its installed cost.
-3. The size that suits the bill tracker best, or that no size pays.
+3. The size that suits the bill tracker best, or that no size saves money. To see all three results for that size, run the case again with `"size": "best-for-tracker"` under `battery`. `"best-for-simple"` does the same for the simple controller, and `"best"`, the default, sizes for perfect foresight.
 4. The inputs you set, each with its source, then the inputs left at their market values.
 5. The limits listed in the run record.
 

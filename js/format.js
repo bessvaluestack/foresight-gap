@@ -10,8 +10,9 @@ export function percent(x, digits = 0) {
   const text = (100 * x).toFixed(digits);
   return `${Number(text) === 0 ? (0).toFixed(digits) : minus(text)}%`;
 }
-/** A price in dollars, shown in cents. */
-export const cents = (x, digits = 0) => `${(100 * x).toFixed(digits)}¢`;
+/** A price of energy: the number alone for an axis, and with its unit. */
+export const rate = (x) => minus(x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 }));
+export const perKwh = (x, digits = 3) => `${minus(x.toFixed(digits))} $/kWh`;
 export const batterySize = ({ kw, kwh }) => `${whole(kw)} kW / ${whole(kwh)} kWh`;
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 

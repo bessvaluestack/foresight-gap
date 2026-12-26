@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DAY, HOLIDAYS, HOUR, HOURS, MONTH, DAY_OFF, dayLabel } from '../engine/calendar.js';
 import { buildLoad, buildSolar, describeLoad } from '../engine/profiles.js';
-import { RULES, bestForController, controller, yearBill, yearlyCost } from '../engine/dispatch.js';
+import { RULES, bestForController, controller, optimizer, yearBill, yearlyCost } from '../engine/dispatch.js';
 import { isPeakHour, isSummer, ratesOf } from '../engine/prices.js';
 import { FIELDS, marketProblems, resolveCase, runCase } from '../engine/case.js';
 import { createSolver } from '../engine/solver.js';
@@ -111,6 +111,25 @@ test('every check passes on each tariff, with and without solar, and foresight n
   }
 });
 
+test('a battery sized for a controller suits it at least as well as the one sized for perfect foresight', async () => {
+  const at = async (size) => (await runCase(solver, ready({ building: { spikeShare: 0.2 }, tariff: { demandCharge: 40 }, battery: { size } }))).result;
+  const [best, tracker, simple] = [await at('best'), await at('best-for-tracker'), await at('best-for-simple')];
+  assert.ok(tracker.billTracker.netSaving >= best.billTracker.netSaving && simple.simpleController.netSaving >= best.simpleController.netSaving);
+  assert.ok(best.perfectForesight.netSaving >= Math.max(tracker.perfectForesight.netSaving, simple.perfectForesight.netSaving) - 1);
+  assert.ok(Math.abs(tracker.billTracker.netSaving - best.bestForTracker.netSaving) < 1 && tracker.battery.kw !== best.battery.kw);
+});
+
+test('an optimizer solved again gives the same answer as a fresh one', async () => {
+  const { tariff, battery, building } = ready({ tariff: { demandCharge: 40 } }), net = buildLoad(building), dear = { ...battery, costPerKwh: 400 };
+  const again = optimizer(solver, net, tariff, battery), fresh = optimizer(solver, net, tariff, dear);
+  try {
+    await again.solve();
+    await again.solve({ kw: 20, kwh: 40 });
+    const [a, b] = [await again.solve(null, dear), await fresh.solve()];
+    assert.ok(Math.abs(a.objective - b.objective) < 0.1 && Math.abs(a.kw - b.kw) < 0.1 && Math.abs(a.kwh - b.kwh) < 0.1);
+  } finally { again.close(); fresh.close(); }
+});
+
 test('the quick estimate lands near the full year', async () => {
   const inputs = ready({ building: { type: 'generic', spikeShare: 0.2 }, tariff: { type: 'mixed', demandCharge: 30 } });
   const [quick, full] = [await runCase(solver, inputs, { quick: true }), await runCase(solver, inputs)];
@@ -118,18 +137,18 @@ test('the quick estimate lands near the full year', async () => {
   assert.ok(Math.abs(q / f - 1) < 0.25, `quick ${q.toFixed(0)}, full ${f.toFixed(0)}`);
 });
 
-test('no size is offered when none pays', () => {
+test('no size is offered when none saves money', () => {
   const flat = new Float64Array(HOURS).fill(100);
   assert.equal(bestForController(flat, { ...market.tariffs.mixed, supplySwing: 0, deliveryPeakPrice: 0.025 }, market.battery, RULES.tracker).kw, 0);
 });
 
 test('a battery that cannot cover its fixed cost is a near miss, not the best choice', async () => {
   const at = (demandCharge) => runCase(solver, ready({ building: { spikeShare: 0.12 }, tariff: { demandCharge } })).then((r) => r.result);
-  const [near, pays] = [await at(20), await at(30)];
+  const [near, saves] = [await at(20), await at(30)];
   assert.deepEqual([near.battery.kw, near.perfectForesight.netSaving, near.billTracker.netSaving, near.simpleController.netSaving], [0, 0, 0, 0]);
   assert.ok(near.nearMiss.kw > 0 && near.nearMiss.netSaving < 0);
-  assert.ok(pays.battery.kw > 0 && pays.perfectForesight.netSaving > 0);
-  assert.equal(pays.nearMiss, null);
+  assert.ok(saves.battery.kw > 0 && saves.perfectForesight.netSaving > 0);
+  assert.equal(saves.nearMiss, null);
 });
 
 test('a value with a source is listed even when it equals the market value', () => {
@@ -153,6 +172,7 @@ test('a bad case file is refused with a reason, not run', () => {
   says({ tariff: { exportShare: 1.5 } }, /exportShare/);
   says({ tariff: { peakPrice: 0.2 } }, /peakPrice is not an input/);
   says({ battery: { size: { kw: 0, kwh: 100 } } }, /battery\.size/);
+  says({ battery: { size: 'constructor' } }, /best-for-tracker/);
   assert.deepEqual(resolveCase({}, market).problems, []);
 });
 

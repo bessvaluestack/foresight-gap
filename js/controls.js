@@ -37,11 +37,11 @@ export function makeControls({ market, start, onChange }) {
     return html('label', { class: 'field' }, html('span', {}, f.label), html('small', {}, f.unit === 'share' ? '%' : f.unit === 'hour' ? `hour, ${f.min} to ${f.max}` : f.unit), input);
   };
 
-  // Battery size: the optimal one, or one given by the reader.
+  // Battery size: optimal for one of the three ways to run it, or given by the reader.
   const kw = html('input', { type: 'number', min: 1, max: 20000, step: 'any', 'aria-label': 'Battery power, kW' }), kwh = html('input', { type: 'number', min: 1, max: 200000, step: 'any', 'aria-label': 'Battery energy, kWh' });
   const pair = html('div', { class: 'size', hidden: true }, html('label', { class: 'field' }, 'kW', kw), html('label', { class: 'field' }, 'kWh', kwh));
-  const fixed = html('select', { change: () => { pair.hidden = fixed.value === 'best'; sized(); } }, html('option', { value: 'best' }, 'Optimal'), html('option', { value: 'own' }, 'Custom'));
-  const sized = () => { if (fixed.value === 'best') set('battery.size', 'best'); else if (kw.valueAsNumber >= 1 && kwh.valueAsNumber >= 1) set('battery.size', { kw: kw.valueAsNumber, kwh: kwh.valueAsNumber }); };
+  const fixed = html('select', { change: () => { pair.hidden = fixed.value !== 'own'; sized(); } }, html('option', { value: 'best' }, 'Optimal for perfect foresight'), html('option', { value: 'best-for-tracker' }, 'Optimal for the bill tracker'), html('option', { value: 'best-for-simple' }, 'Optimal for the simple controller'), html('option', { value: 'own' }, 'Custom'));
+  const sized = () => { if (fixed.value !== 'own') set('battery.size', fixed.value); else if (kw.valueAsNumber >= 1 && kwh.valueAsNumber >= 1) set('battery.size', { kw: kw.valueAsNumber, kwh: kwh.valueAsNumber }); };
   kw.addEventListener('input', sized);
   kwh.addEventListener('input', sized);
 
@@ -50,18 +50,19 @@ export function makeControls({ market, start, onChange }) {
     choose('building', 'Building', market.buildings), slider('building.peakKw'), slider('building.spikeShare'), slider('building.spikeDays'), slider('building.openHours'), slider('building.baseShare'), slider('solar.shareOfUse'),
     choose('tariff', 'Tariff', market.tariffs), slider('tariff.demandCharge'),
     html('div', { class: 'buttons' }, html('button', { type: 'button', title: 'New random spikes, weather, noise and prices for the same settings', click: () => { file = { ...file, building: { ...file.building, seed: random() }, solar: { ...file.solar, seed: random() }, tariff: { ...file.tariff, supplySeed: random() } }; onChange(file); } }, 'Another random year'),
-      html('button', { type: 'button', click: () => { fixed.value = 'best'; pair.hidden = true; file = start; onChange(file); } }, 'Reset')));
+      html('button', { type: 'button', click: () => { file = start; onChange(file); } }, 'Reset')));
   byId('more').append(html('div', { class: 'groups' }, Object.entries(MORE).map(([name, paths]) => html('fieldset', {}, html('legend', {}, name),
       html('div', { class: 'two' }, name === 'Battery' && html('label', { class: 'field' }, html('span', {}, 'Battery size'), html('small', {}, 'kW and kWh'), fixed), name === 'Battery' && pair, paths.map(number))))));
   byId('controls').addEventListener('submit', (e) => e.preventDefault());
 
   return {
-    /** Show a resolved case. `best` pre-fills the size boxes. */
+    /** Show a resolved case. */
     show(next, resolved) {
       file = next;
       for (const [path, control] of inputs) control.show(readPath(resolved, path));
-      if (resolved.battery.size === 'best' && fixed.value !== 'best' && !next.battery?.size) { fixed.value = 'best'; pair.hidden = true; }
+      const { size } = resolved.battery;
+      if (size) { fixed.value = typeof size === 'string' ? size : 'own'; pair.hidden = fixed.value !== 'own'; }
     },
-    suggestSize(size) { if (fixed.value === 'best' && size.kw) { kw.value = Math.round(size.kw); kwh.value = Math.round(size.kwh); } },
+    suggestSize(size) { if (fixed.value !== 'own' && size.kw) { kw.value = Math.round(size.kw); kwh.value = Math.round(size.kwh); } },
   };
 }

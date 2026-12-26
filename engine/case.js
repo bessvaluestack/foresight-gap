@@ -2,9 +2,9 @@
 
 import { HOURS } from './calendar.js';
 import { buildLoad, buildSolar, describeLoad } from './profiles.js';
-import { RULES, billWithout, bestForController, controller, perfectForesight, quickEstimate, yearBill, yearlyCost } from './dispatch.js';
+import { RULES, billWithout, bestForController, controller, optimizer, yearBill, yearlyCost } from './dispatch.js';
 
-export const ENGINE_VERSION = '1.1.0';
+export const ENGINE_VERSION = '1.2.0';
 
 // Every number a case can set: where it lives, what it means and the range the engine accepts.
 export const FIELDS = [
@@ -42,6 +42,9 @@ export const FIELDS = [
   ['battery.roundTripEfficiency', 'Round-trip efficiency', 'share', 0.5, 1, 'energy out against energy in'],
   ['battery.wearPerKwh', 'Wear cost', '$/kWh', 0, 1, 'on each kWh discharged, in the dispatch only'],
 ].map(([path, label, unit, min, max, note]) => ({ path, label, unit, min, max, note }));
+
+/** Whom the battery can be sized for, by the name a case gives in battery.size. */
+export const SIZED_FOR = { best: 'perfect', 'best-for-tracker': 'tracker', 'best-for-simple': 'simple' };
 
 const WHOLE = new Set(['building.openHour', 'building.openHours', 'building.seed', 'solar.seed', 'tariff.supplySeed', 'tariff.peakFrom', 'tariff.peakTo', 'battery.lifeYears']);
 export const readPath = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
@@ -87,9 +90,9 @@ export function resolveCase(file, market) {
     }
   }
   const size = file.battery?.size ?? 'best';
-  if (size === 'best') inputs.battery.size = 'best';
+  if (typeof size === 'string' && Object.hasOwn(SIZED_FOR, size)) inputs.battery.size = size;
   else if (Number.isFinite(size?.kw) && Number.isFinite(size?.kwh) && size.kw >= 1 && size.kwh >= 1 && size.kw <= 20000 && size.kwh <= 200000) inputs.battery.size = { kw: size.kw, kwh: size.kwh };
-  else problems.push('battery.size must be "best" or { "kw": …, "kwh": … }, each at least 1.');
+  else problems.push(`battery.size must be ${Object.keys(SIZED_FOR).map((x) => `"${x}"`).join(', ')} or { "kw": …, "kwh": … }, each at least 1.`);
   const { tariff } = inputs;
   if (tariff.peakTo <= tariff.peakFrom) problems.push('tariff.peakTo must be later than tariff.peakFrom.');
 
@@ -143,18 +146,30 @@ export async function runCase(solver, inputs, options) {
 const without = (obj, key) => Object.fromEntries(Object.entries(obj).filter(([k]) => k !== key));
 
 /** The same run on any year of hourly net load (kW), such as a ComStock building. */
-export async function runOnLoad(solver, net, { tariff, battery }, { quick = false } = {}) {
-  const site = describeLoad(net);
-  const fixedSize = battery.size === 'best' ? null : battery.size;
-  const before = billWithout(net, tariff), cost = yearlyCost(battery);
+export async function runOnLoad(solver, net, inputs, { quick = false } = {}) {
+  const ideal = optimizer(solver, net, inputs.tariff, inputs.battery, { quick });
+  try { return await solveWith(ideal, net, inputs, quick); } finally { ideal.close(); }
+}
 
-  const ideal = quick ? await quickEstimate(solver, net, tariff, battery, fixedSize) : await perfectForesight(solver, net, tariff, battery, fixedSize);
-  const found = ideal.kw > HELD && ideal.kwh > HELD, idealSaving = quick ? ideal.billSaving : before.total - ideal.bill.total;
+async function solveWith(optimum, net, { tariff, battery }, quick) {
+  const site = describeLoad(net), sizedFor = SIZED_FOR[battery.size] ?? null;
+  const before = billWithout(net, tariff), cost = yearlyCost(battery);
   const costOf = ({ kw, kwh }) => cost.perKw * kw + cost.perKwh * kwh + cost.fixed;
+
+  let ideal = await optimum.solve(sizedFor ? null : battery.size);
+  const found = ideal.kw > HELD && ideal.kwh > HELD;
   // The solver weighs each kW and kWh but not the fixed cost. If the best battery does not cover that too,
   // the best choice is no battery, and this one is only a near miss.
-  const has = found && (fixedSize !== null || idealSaving > costOf(ideal));
-  const nearMiss = found && !has ? { kw: ideal.kw, kwh: ideal.kwh, netSaving: idealSaving - costOf(ideal) } : null;
+  let has = found && (!sizedFor || ideal.billSaving > costOf(ideal));
+  const nearMiss = sizedFor === 'perfect' && found && !has ? { kw: ideal.kw, kwh: ideal.kwh, netSaving: ideal.billSaving - costOf(ideal) } : null;
+  // Where no battery saves with perfect foresight none can for a controller, so there is nothing to search.
+  const bestFor = (rule) => (has || !sizedFor ? bestForController(net, tariff, battery, RULES[rule], has ? { kw: ideal.kw, kwh: ideal.kwh } : null) : { kw: 0, kwh: 0, billSaving: 0, netSaving: 0 });
+  const bestForTracker = bestFor('tracker');
+  if (sizedFor === 'tracker' || sizedFor === 'simple') {
+    const best = sizedFor === 'tracker' ? bestForTracker : bestFor('simple');
+    has = best.kw > 0;
+    if (has) ideal = await optimum.solve(best, battery, { fresh: true });
+  }
 
   const size = has ? { kw: ideal.kw, kwh: ideal.kwh } : { kw: 0, kwh: 0 }, yearly = has ? costOf(size) : 0;
   const capex = has ? battery.costPerKw * size.kw + battery.costPerKwh * size.kwh + battery.fixedCost : 0;
@@ -163,7 +178,7 @@ export async function runOnLoad(solver, net, { tariff, battery }, { quick = fals
     return { billSaving, netSaving: billSaving - yearly, paybackYears: has && kept > 0 ? capex / kept : null };
   };
   const simple = has ? controller(net, tariff, battery, size, RULES.simple) : null, tracker = has ? controller(net, tariff, battery, size, RULES.tracker) : null;
-  const perfect = money(has ? idealSaving : 0), saves = (run) => money(run ? before.total - run.bill.total : 0), share = (x) => (perfect.billSaving > 0 ? x.billSaving / perfect.billSaving : null);
+  const perfect = money(has ? ideal.billSaving : 0), saves = (run) => money(run ? before.total - run.bill.total : 0), share = (x) => (perfect.billSaving > 0 ? x.billSaving / perfect.billSaving : null);
   const simpleSaves = saves(simple), trackerSaves = saves(tracker);
 
   const result = {
@@ -174,7 +189,7 @@ export async function runOnLoad(solver, net, { tariff, battery }, { quick = fals
     perfectForesight: perfect,
     billTracker: { ...trackerSaves, keptShare: share(trackerSaves) },
     simpleController: { ...simpleSaves, keptShare: share(simpleSaves) },
-    bestForTracker: bestForController(net, tariff, battery, RULES.tracker, has ? size : null),
+    bestForTracker,
   };
   if (quick) return { result, hours: { net, simple, tracker } };
   return { result, checks: check(net, tariff, battery, cost, ideal, [tracker, simple].filter(Boolean), before), hours: { net, perfect: has ? ideal : null, simple, tracker } };

@@ -3,7 +3,7 @@
   color-scheme: light;
   --plane: #f7f7f5; --surface: #ffffff; --raised: #f3f3f1; --ink: #191919; --ink-2: #5f5f5f; --grid: #e7e7e7; --axis: #c2c2c2; --hair: rgba(11, 11, 11, 0.12);
   --load: #8d8d8d; --perfect: #00b894; --tracker: #6a4ce2; --simple: #f47230;
-  --zero: #efefef; --pay-1: #9dc8f7; --pay-2: #338ced; --pay-3: #1757ac; --lose-1: #feaaa3; --lose-2: #e84e4c;
+  --zero: #efefef; --save-1: #9dc8f7; --save-2: #338ced; --save-3: #1757ac; --lose-1: #feaaa3; --lose-2: #e84e4c;
   --good: #0aac23; --bad: #dc3c3d; --warn: #fbb315; --link: #1b64be;
 }
 @media (prefers-color-scheme: dark) {
@@ -11,7 +11,7 @@
     color-scheme: dark;
     --plane: #0f0f0f; --surface: #191919; --raised: #242424; --ink: #efefef; --ink-2: #a3a3a3; --grid: #303030; --axis: #4d4d4d; --hair: rgba(255, 255, 255, 0.13);
     --load: #8a8a8a; --perfect: #00a888; --tracker: #8f78f0; --simple: #e76624;
-    --zero: #2b2b2b; --pay-1: #1757ac; --pay-3: #9dc8f7; --lose-1: #ac0019;
+    --zero: #2b2b2b; --save-1: #1757ac; --save-3: #9dc8f7; --lose-1: #ac0019;
     --link: #84b9f3;
   }
 }
@@ -50,8 +50,8 @@ button.link { padding: 0; border: 0; background: none; color: var(--link); text-
 :focus-visible, .button:has(:focus-visible), .tiles label:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 
-/* The four questions, each with its count: they also switch the map. */
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+/* Who runs the battery, each with a count: they also switch the map. */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .tiles label { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--axis); border-radius: 11px; cursor: pointer; }
 .tiles label:hover { background: var(--raised); }
 .tiles label:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
@@ -59,9 +59,14 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .tiles b { flex: none; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 660; }
 .tiles b small { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--ink-2); }
 .tiles span { font-size: 13.5px; line-height: 1.35; }
-.switch { margin-top: 10px; }
-.switch label { cursor: pointer; }
-.switch select { padding: 2px 4px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); }
+.knobs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; margin-top: 12px; font-size: 15px; }
+.knobs p { margin: 0; }
+.knobs label { cursor: pointer; }
+.knobs .slide { display: inline-flex; align-items: center; gap: 8px; }
+.knobs .slide input { width: 120px; }
+.knobs output { min-width: 2.4em; font-weight: 600; font-variant-numeric: tabular-nums; }
+#map-problem:empty { display: none; }
+.knobs select { padding: 2px 4px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); }
 .choice { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
 .choice legend { float: left; margin-right: 16px; padding: 0; color: var(--ink-2); }
 .choice label { cursor: pointer; }
@@ -87,7 +92,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .grid .axis { grid-column: 2 / -1; text-align: center; }
 .cell { height: 32px; padding: 0; border: 0; border-radius: 4px; background: var(--zero); }
 .cell:hover { filter: brightness(0.93); }
-.cell.pay-1 { background: var(--pay-1); } .cell.pay-2 { background: var(--pay-2); } .cell.pay-3 { background: var(--pay-3); }
+.cell.save-1 { background: var(--save-1); } .cell.save-2 { background: var(--save-2); } .cell.save-3 { background: var(--save-3); }
 .cell.lose-1 { background: var(--lose-1); } .cell.lose-2 { background: var(--lose-2); }
 .key.cell { width: 14px; height: 14px; }
 .cell.open { position: relative; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); z-index: 1; }
@@ -193,7 +198,6 @@ td.n, th.n { text-align: right; white-space: nowrap; }
   .pair, .case, .groups { grid-template-columns: minmax(0, 1fr); }
   .case { gap: 18px; } .case #more, .case #outcome { grid-area: auto; }
   .map-wrap, .days { grid-template-columns: minmax(0, 1fr); }
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid { padding-top: 0; }
   #types-box, .beside { display: none; }
 }
